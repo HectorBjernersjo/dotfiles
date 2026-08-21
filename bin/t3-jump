@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Bridges T3 Code's fullscreen-terminal key (Ctrl+ö) to the real terminal.
+#
+#   t3-jump DIR    switch to the ghostty workspace and take its tmux client
+#                  to DIR's project session (corc creates it when missing)
+#   t3-jump back   focus the T3 Code window again (bound to Ctrl+ö in tmux)
+#
+# In T3 Code, set Settings -> Terminal -> fullscreen terminal command to
+# `t3-jump {cwd}`. Hyprland only for now; glazewm goes in the same two spots.
+set -euo pipefail
+
+TERMINAL_WORKSPACE=N
+
+# hyprctl needs the instance signature; a server started outside the session
+# (systemd, a stale env) lacks it, so fall back to the newest running instance.
+if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr" | head -1)
+  export HYPRLAND_INSTANCE_SIGNATURE
+fi
+
+case "${1:-}" in
+  back)
+    # Focus the T3 Code window wherever it is; tmux's "previous" would only
+    # return to whatever workspace was active before, which is not always T3.
+    hyprctl dispatch focuswindow "class:^(t3code)$" >/dev/null
+    ;;
+  "")
+    echo "usage: t3-jump DIR | t3-jump back" >&2
+    exit 2
+    ;;
+  *)
+    hyprctl dispatch workspace "name:$TERMINAL_WORKSPACE" >/dev/null
+    # An empty workspace spawns ghostty on arrival (on-created-empty); give
+    # its tmux client a moment to attach before asking corc to move it.
+    for _ in $(seq 20); do
+      tmux list-clients 2>/dev/null | grep -q . && break
+      sleep 0.1
+    done
+    exec corc open "$1" </dev/null
+    ;;
+esac
