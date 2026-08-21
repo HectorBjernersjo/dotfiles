@@ -2,19 +2,28 @@
     process-unmapped-keys yes
 )
 
-(defsrc)
+(defsrc
+  lalt h j k l a i d p scln caps
+)
 
-(deflayer base)
+(defalias
+  alt-nav (multi lalt (layer-while-held navigation))
+  left    (multi (release-key lalt) left)
+  down    (multi (release-key lalt) down)
+  up      (multi (release-key lalt) up)
+  right   (multi (release-key lalt) rght)
+  end     (multi (release-key lalt) end)
+  home    (multi (release-key lalt) home)
+  delete  (multi (release-key lalt) del)
+  back    (multi (release-key lalt) bspc)
+  enter   (multi (release-key lalt) ret)
+)
 
-(defoverrides
-  (lalt h) (left)
-  (lalt j) (down)
-  (lalt k) (up)
-  (lalt l) (rght)
-  (lalt a) (end)
-  (lalt i) (home)
-  (lalt d) (del)
-  (lalt p) (bspc)
-  (lalt scln) (ret)
-  (caps) (esc)
+(deflayer base
+  @alt-nav h j k l a i d p scln esc
+)
+
+;; Navigation releases Alt until the physical Alt key is pressed again.
+(deflayer navigation
+  _ @left @down @up @right @end @home @delete @back @enter _
 )
