@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Skriver ut varför en pipelinekörning föll: de test som failade, och felmeddelandena och slutet
+# av loggen för varje steg som failade.
+# Bara körningar av pipelinesen i pipeline_name (ado-common.sh) släpps igenom.
+# Med --timing skrivs istället de steg ut som tog längst tid.
+# Med --step "<namn>" skrivs hela loggen för steget med det namnet ut, med tidsstämplar, även om det gick bra.
+# Med --slowest N skrivs de N testfixturer ut som tog längst tid, med start och slut relativt första testet.
+# Med --tests "<del av namn>" skrivs varje test vars namn innehåller texten ut, med start och tid.
+# Syfte: låta agenter läsa varför testerna föll utan att köra az eller curl direkt. Read-only.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-run-log --id N [--lines N] [--timing] [--step \"<stegnamn>\"] [--slowest N] [--tests \"<del av namn>\"]" >&2; exit 1; }
+ID= LINES=200 TIMING= STEP= SLOWEST= TESTS=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --id) ID=$2; shift 2 ;;
+    --lines) LINES=$2; shift 2 ;;
+    --timing) TIMING=1; shift ;;
+    --step) STEP=$2; shift 2 ;;
+    --slowest) SLOWEST=$2; shift 2 ;;
+    --tests) TESTS=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ "$ID" =~ ^[0-9]+$ ]] || usage
+[[ "$LINES" =~ ^[0-9]+$ ]] || usage
+
+ID=$ID LINES=$LINES TIMING=$TIMING STEP=$STEP SLOWEST=$SLOWEST TESTS=$TESTS ORG=$ORG PROJECT=$PROJECT ALLOWED="$ALLOWED_PIPELINES" python3 - <<'EOF'
+import base64, json, os, re, sys, urllib.request
+from datetime import datetime
+
+base = f"{os.environ['ORG']}/{os.environ['PROJECT']}/_apis/build/builds/{os.environ['ID']}"
+auth = base64.b64encode(f":{os.environ['AZURE_DEVOPS_EXT_PAT']}".encode()).decode()
+lines = int(os.environ['LINES'])
+
+def get(url):
+    req = urllib.request.Request(url, headers={"Authorization": f"Basic {auth}"})
+    with urllib.request.urlopen(req) as res:
+        return res.read().decode("utf-8", "replace")
+
+build = json.loads(get(f"{base}?api-version=7.1"))
+name = build["definition"]["name"]
+if name not in os.environ["ALLOWED"].split("|"):
+    sys.exit(f"Build {os.environ['ID']} hör till '{name}', ado-run-log läser bara {os.environ['ALLOWED']}")
+
+def seconds(start, end):
+    return (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
+
+def duration(r):
+    return seconds(r["startTime"], r["finishTime"])
+
+def fmt(secs):
+    m, s = divmod(int(secs), 60)
+    return f"{m}m {s:02d}s"
+
+def local(ts):
+    return datetime.fromisoformat(ts).astimezone().strftime("%Y-%m-%d %H:%M")
+
+print(f"{name} #{build['buildNumber']}  status={build['status']} result={build.get('result')}  branch={build['sourceBranch']}")
+# PR-körningar från GitHub har "GitHub" som requestedFor, den som öppnade PR:et ligger i triggerInfo.
+by = build.get("triggerInfo", {}).get("pr.sender.name") or build["requestedFor"]["displayName"]
+print(f"Startad av {by} ({build['reason']}), köad {local(build['queueTime'])}", end="")
+if build.get("startTime"):
+    # Kötiden är väntan på en ledig agent, den syns inte i stegens tider.
+    print(f", väntade {fmt(seconds(build['queueTime'], build['startTime']))} i kö", end="")
+if build.get("finishTime"):
+    print(f", körde {fmt(duration(build))}", end="")
+print()
+
+records = json.loads(get(f"{base}/timeline?api-version=7.1"))["records"]
+by_id = {r["id"]: r for r in records}
+# Ett jobb som körts om och blev grönt andra gången pekar på flaky tester.
+for r in records:
+    if r["type"] in ("Stage", "Job") and (r.get("attempt") or 1) > 1:
+        print(f"Omkörd: {r['type']} {r['name']}, försök {r['attempt']}")
+
+if os.environ["TIMING"]:
+    # Steg som inte kört klart eller skippats saknar start- eller sluttid.
+    tasks = [r for r in records if r["type"] == "Task" and r.get("startTime") and r.get("finishTime")]
+    tasks.sort(key=duration, reverse=True)
+    print("\nSteg som tog längst tid (jobb @ agent / steg):")
+    for r in tasks[:10]:
+        job = by_id.get(r.get("parentId"), {})
+        print(f"{fmt(duration(r)):>9}  {job.get('name', '?')} @ {job.get('workerName') or '?'} / {r['name']}")
+    sys.exit(0)
+
+if os.environ["STEP"]:
+    steps = [r for r in records if r["type"] == "Task" and r["name"] == os.environ["STEP"] and r.get("log")]
+    if not steps:
+        names = sorted({r["name"] for r in records if r["type"] == "Task"})
+        sys.exit(f"Inget steg med logg heter '{os.environ['STEP']}'. Stegen i körningen: {', '.join(names)}")
+    # Tidsstämplarna behålls, det är oftast för dem man läser ett lyckat steg.
+    for r in steps:
+        job = by_id.get(r.get("parentId"), {})
+        print(f"\n=== Steg: {r['name']} (jobb {job.get('name', '?')} @ {job.get('workerName') or '?'})")
+        print(get(f"{base}/logs/{r['log']['id']}?api-version=7.1"))
+    sys.exit(0)
+
+if os.environ["SLOWEST"] or os.environ["TESTS"]:
+    # Testresultaten finns i testkörningarna som builden publicerade, 1000 åt gången.
+    api = f"{os.environ['ORG']}/{os.environ['PROJECT']}/_apis/test"
+    fixtures = {}
+    tests = []
+    for run in json.loads(get(f"{api}/runs?buildUri=vstfs:///Build/Build/{os.environ['ID']}&api-version=7.1"))["value"]:
+        skip = 0
+        while True:
+            page = json.loads(get(f"{api}/Runs/{run['id']}/results?$top=1000&$skip={skip}&api-version=7.1"))["value"]
+            for t in page:
+                if not t.get("startedDate") or not t.get("completedDate"):
+                    continue
+                name = (t.get("automatedTestName") or "").rsplit(".", 1)[0]
+                start, end = datetime.fromisoformat(t["startedDate"]), datetime.fromisoformat(t["completedDate"])
+                if os.environ["TESTS"] and os.environ["TESTS"] in (t.get("automatedTestName") or ""):
+                    tests.append((start, end, t.get("automatedTestName")))
+                f = fixtures.setdefault(name, [start, end, 0])
+                f[0], f[1], f[2] = min(f[0], start), max(f[1], end), f[2] + 1
+            if len(page) < 1000:
+                break
+            skip += 1000
+    if not fixtures:
+        sys.exit("Hittade inga testresultat med tider")
+    t0 = min(f[0] for f in fixtures.values())
+    if os.environ["TESTS"]:
+        for start, end, name in sorted(tests):
+            print(f"start {(start - t0).total_seconds():6.0f}  {(end - start).total_seconds():7.1f}s  {name}")
+        sys.exit(0)
+    print(f"\n{len(fixtures)} fixturer. Längst tid (sekunder från första testet):")
+    for name, (start, end, n) in sorted(fixtures.items(), key=lambda kv: kv[1][1] - kv[1][0], reverse=True)[:int(os.environ["SLOWEST"])]:
+        print(f"{(end - start).total_seconds():6.0f}s  start {(start - t0).total_seconds():5.0f}  slut {(end - t0).total_seconds():5.0f}  {n:4} tester  {name}")
+    sys.exit(0)
+
+# Testpipelinesens failade steg är "Publish Test Results", vars logg bara säger att något test föll.
+# Vilka test och varför finns i testkörningarna som builden publicerade.
+api = f"{os.environ['ORG']}/{os.environ['PROJECT']}/_apis/test"
+try:
+    test_runs = json.loads(get(f"{api}/runs?buildUri=vstfs:///Build/Build/{os.environ['ID']}&api-version=7.1"))["value"]
+except urllib.error.HTTPError as e:
+    if e.code != 401:
+        raise
+    print("\nKan inte läsa testresultaten, PAT:en saknar scope Test Management (Read). Visar bara loggarna.")
+    test_runs = []
+for run in test_runs:
+    results = json.loads(get(f"{api}/Runs/{run['id']}/results?outcomes=Failed&$top=50&api-version=7.1"))["value"]
+    if not results:
+        continue
+    print(f"\n=== Failade test i testkörning {run['id']} ({run['name']}), visar högst 50")
+    for t in results:
+        print(f"\n--- {t.get('automatedTestName') or t['testCaseTitle']}")
+        print((t.get("errorMessage") or "").strip()[:2000])
+        stack = (t.get("stackTrace") or "").strip().splitlines()
+        if stack:
+            print("\n".join(stack[:15]))
+
+failed = [
+    r for r in records
+    if r["type"] == "Task" and r.get("result") == "failed"
+]
+if not failed:
+    print("Inga failade steg.")
+    sys.exit(0)
+
+# Varje loggrad börjar med en tidsstämpel som bara kostar tokens.
+stamp = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ")
+for r in failed:
+    print(f"\n=== Steg: {r['name']} (agent {by_id.get(r.get('parentId'), {}).get('workerName') or '?'})")
+    for issue in r.get("issues") or []:
+        print(f"[{issue['type']}] {issue['message']}")
+    if not r.get("log"):
+        continue
+    log = [stamp.sub("", l) for l in get(f"{base}/logs/{r['log']['id']}?api-version=7.1").splitlines()]
+    tail_start = max(0, len(log) - lines)
+    print(f"--- Sista {len(log) - tail_start} av {len(log)} rader")
+    print("\n".join(log[tail_start:]))
+EOF

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Skriver ut maskinen bakom varje agent i en agentpool: processor, antal kärnor och OS,
+# ur agenternas systemcapabilities. Read-only.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-agent-info [--pool <namn>]   (standard: Test)" >&2; exit 1; }
+POOL=Test
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pool) POOL=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+
+POOL=$POOL ORG=$ORG python3 - <<'EOF'
+import base64, json, os, sys, urllib.parse, urllib.request
+
+auth = base64.b64encode(f":{os.environ['AZURE_DEVOPS_EXT_PAT']}".encode()).decode()
+
+def get(url):
+    req = urllib.request.Request(url, headers={"Authorization": f"Basic {auth}"})
+    with urllib.request.urlopen(req) as res:
+        return json.loads(res.read())
+
+base = f"{os.environ['ORG']}/_apis/distributedtask/pools"
+pools = get(f"{base}?poolName={urllib.parse.quote(os.environ['POOL'])}&api-version=7.1")["value"]
+if not pools:
+    sys.exit(f"Hittar ingen agentpool som heter '{os.environ['POOL']}'")
+
+agents = get(f"{base}/{pools[0]['id']}/agents?includeCapabilities=true&api-version=7.1")["value"]
+for agent in sorted(agents, key=lambda a: a["name"]):
+    caps = agent.get("systemCapabilities", {})
+    print(f"{agent['name']:10} {agent['status']:8} maskin={caps.get('Agent.ComputerName', '?')} "
+          f"kärnor={caps.get('NUMBER_OF_PROCESSORS', '?')} cpu={caps.get('PROCESSOR_IDENTIFIER', '?')} "
+          f"os={caps.get('Agent.OSVersion', caps.get('Agent.OS', '?'))}")
+EOF

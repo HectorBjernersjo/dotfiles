@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Läser de fält vi själva skriver på en User Story och skriver ut dem som json,
+# så att en agent kan redigera en befintlig story utan att köra az direkt.
+# Inga andra fält (assigned to, kommentarer, historik) släpps igenom.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+[ "${1:-}" = "--id" ] && [ -n "${2:-}" ] || { echo "Användning: ado-show-story --id N" >&2; exit 1; }
+ID=$2
+
+az boards work-item show --org "$ORG" --id "$ID" -o json \
+| python3 -c "
+import json, sys
+f = json.load(sys.stdin)['fields']
+rn = f.get('HRM.ReleaseNote') in (True, 'true', 'True')
+print(json.dumps({
+    'id': $ID,
+    'url': '$(story_url "$ID")',
+    'title': f.get('System.Title'),
+    'state': f.get('System.State'),
+    'description': f.get('System.Description'),
+    'acceptance': f.get('Microsoft.VSTS.Common.AcceptanceCriteria'),
+    'classification': f.get('Custom.ChangeClassification'),
+    'riskImpact': f.get('Custom.RiskImpact'),
+    'riskLikelihood': f.get('Custom.RiskLikelihood'),
+    'risk': f.get('Microsoft.VSTS.Common.Risk'),
+    'riskComment': f.get('Custom.Riskkommentarer'),
+    'releaseNote': {
+        'header': f.get('Custom.ReleaseNoteheader'),
+        'text': f.get('Custom.ReleaseNotetext'),
+    } if rn else None,
+}, ensure_ascii=False, indent=2))
+"

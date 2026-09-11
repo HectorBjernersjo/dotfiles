@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""jj fix-verktyg: ger filen samma radslut som den har i master@origin.
+
+Läser filinnehållet på stdin, skriver det fixade på stdout. Filen lämnas orörd om
+den är binär, ny, eller redan har blandade radslut i master.
+
+    [fix.tools.eol-keep]
+    command = ["eol-keep", "$path"]
+    patterns = ["all()"]
+"""
+import subprocess
+import sys
+
+BASE = "master@origin"
+
+
+def style(data: bytes) -> str | None:
+    crlf = data.count(b"\r\n")
+    lf = data.count(b"\n") - crlf
+    if crlf and not lf:
+        return "crlf"
+    if lf and not crlf:
+        return "lf"
+    return None
+
+
+def main() -> None:
+    data = sys.stdin.buffer.read()
+    out = data
+    if b"\0" not in data:
+        path = sys.argv[1].replace("\\", "\\\\").replace('"', '\\"')
+        base = subprocess.run(
+            ["jj", "--ignore-working-copy", "file", "show", "-r", BASE, f'root-file:"{path}"'],
+            capture_output=True,
+        )
+        target = style(base.stdout) if base.returncode == 0 else None
+        if target:
+            out = data.replace(b"\r\n", b"\n")
+            if target == "crlf":
+                out = out.replace(b"\n", b"\r\n")
+    sys.stdout.buffer.write(out)
+
+
+main()

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Köar "HRM Create Artifact .net" (DevOps/HRM_Package.yml) på en branch och skriver ut {id, url} som json.
+# Körningen får alltid skipEndToEndTests=true, så den bygger och publicerar bara artefakterna. Migrering,
+# deploy till testmiljön och e2e-testerna hoppas över.
+# master vägras. Azure-HRM-Deploy i HRM.DeployAzure triggas av att den här pipelinen blir klar på master,
+# så en körning där deployar. Använd en befintlig masterkörning från ado-list-runs artifact istället.
+# Syfte: låta agenter bygga artefakten för en branch utan att köra az direkt.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-run-artifact --branch <branch>" >&2; exit 1; }
+BRANCH=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --branch) BRANCH=${2#refs/heads/}; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$BRANCH" ] || usage
+if [ "$BRANCH" = master ]; then
+  echo "Vägrar köra på master, det triggar Azure-HRM-Deploy. Ta en befintlig körning från ado-list-runs artifact." >&2
+  exit 1
+fi
+
+NAME=$(pipeline_name artifact)
+RUN=$(az pipelines run --org "$ORG" --project "$PROJECT" --name "$NAME" --branch "$BRANCH" \
+  --parameters skipEndToEndTests=true -o json)
+echo "$RUN" | ORG=$ORG PROJECT=$PROJECT python3 -c "
+import json, os, sys
+r = json.load(sys.stdin)
+print(json.dumps({
+    'id': r['id'],
+    'branch': r['sourceBranch'],
+    'url': f\"{os.environ['ORG']}/{os.environ['PROJECT']}/_build/results?buildId={r['id']}\",
+}, indent=2))
+"

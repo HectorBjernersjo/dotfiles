@@ -1,0 +1,6 @@
+#!/bin/sh
+# $BROWSER för ../az. Pythons webbrowser-modul (som MSAL använder vid az login)
+# splittar $BROWSER på mellanslag, därför detta script i stället för chrome.exe-sökvägen direkt.
+# Bakgrundas eftersom python väntar på processen, och chrome.exe lever tills Chrome stängs om
+# ingen instans redan kör.
+"/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" "$@" >/dev/null 2>&1 &

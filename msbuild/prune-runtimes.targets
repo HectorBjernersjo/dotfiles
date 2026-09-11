@@ -1,0 +1,30 @@
+<Project>
+  <!-- Kopierar bara RID-specifika native-assets för de plattformar vi faktiskt
+       kör lokalt. Utan detta får varje projekt en komplett runtimes/-mapp med
+       win-x64, win-arm64, win-x86, osx, linux-musl med mera, ~610 MB per
+       projekt som aldrig laddas på en linuxmaskin.
+
+       Laddas via CustomAfterMicrosoftCommonTargets i .zshrc och gäller alla
+       dotnet-byggen i skalet. Rör bara build-output (ReferenceCopyLocalPaths),
+       inte publish (ResolvedFileToPublish), så dotnet publish ger fortfarande
+       alla plattformar.
+
+       Stäng av för ett enskilt bygge med -p:KeepRuntimeIds=all, eller ta med
+       fler plattformar med t.ex. -p:KeepRuntimeIds="linux-x64|linux|unix|win-x64". -->
+  <PropertyGroup>
+    <KeepRuntimeIds Condition="'$(KeepRuntimeIds)' == ''">linux-x64|linux|unix</KeepRuntimeIds>
+  </PropertyGroup>
+
+  <Target Name="PruneForeignRuntimeAssets"
+          BeforeTargets="_CopyFilesMarkedCopyLocal;GetCopyToOutputDirectoryItems"
+          Condition="'$(KeepRuntimeIds)' != 'all'">
+    <ItemGroup>
+      <_RidAsset Include="@(ReferenceCopyLocalPaths)"
+                 Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ReferenceCopyLocalPaths.DestinationSubDirectory)', '^runtimes[/\\]'))" />
+      <_RidAssetKeep Include="@(_RidAsset)"
+                     Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_RidAsset.DestinationSubDirectory)', '^runtimes[/\\]($(KeepRuntimeIds))[/\\]'))" />
+      <_RidAsset Remove="@(_RidAssetKeep)" />
+      <ReferenceCopyLocalPaths Remove="@(_RidAsset)" />
+    </ItemGroup>
+  </Target>
+</Project>

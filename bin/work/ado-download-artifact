@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Laddar ner webbens artefakt (BuildArtifacts, med Flex.Net.Web.zip) från en körning av
+# "HRM Create Artifact .net" eller "UnitTests .NET" till en katalog som inte får finnas sedan tidigare.
+# Syfte: låta agenter jämföra vad två körningar skeppar utan att köra az direkt. Read-only mot DevOps.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-download-artifact --id N --out <katalog>" >&2; exit 1; }
+ID= OUT=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --id) ID=$2; shift 2 ;;
+    --out) OUT=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ "$ID" =~ ^[0-9]+$ ]] || usage
+[ -n "$OUT" ] || usage
+[ ! -e "$OUT" ] || { echo "$OUT finns redan, välj en ny katalog" >&2; exit 1; }
+
+# UnitTests publicerar bara BuildArtifacts när en branch har lagt till Deploy.yml i den, för att jämföra mot master.
+ALLOWED="$(pipeline_name artifact)|$(pipeline_name unit)"
+RUN=$(az pipelines runs show --org "$ORG" --project "$PROJECT" --id "$ID" --query "definition.name" -o tsv)
+[[ "|$ALLOWED|" == *"|$RUN|"* ]] || { echo "Körning $ID hör till '$RUN', ado-download-artifact läser bara $ALLOWED" >&2; exit 1; }
+
+mkdir -p "$OUT"
+az pipelines runs artifact download --org "$ORG" --project "$PROJECT" --run-id "$ID" \
+  --artifact-name BuildArtifacts --path "$OUT" >/dev/null
+find "$OUT" -type f

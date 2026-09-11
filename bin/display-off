@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Släcker skärmarna och håller dem släckta tills användaren vaknar.
+#
+#   display-off        släck och vakta (hypridle on-timeout)
+#   display-off stop   sluta vakta (hypridle on-resume)
+#
+# ViewSonic-skärmen på HDMI gör en hotplug ~13 s efter dpms off när den går i
+# standby. Hyprland lägger då till den igen som påslagen, så så länge vakten
+# kör släcks varje skärm som dyker upp på nytt.
+set -euo pipefail
+
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/display-off.pid"
+
+stop() {
+  if [[ -f $pidfile ]]; then
+    kill -- "-$(cat "$pidfile")" 2>/dev/null || true
+    rm -f "$pidfile"
+  fi
+}
+
+watch() {
+  local socket="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+  socat -u "UNIX-CONNECT:$socket" - | while read -r line; do
+    [[ $line == monitoradded\>\>* ]] || continue
+    local monitor="${line#monitoradded>>}"
+    # Är någon annan skärm tänd har användaren vaknat, då ska vi inte släcka
+    if hyprctl monitors -j | jq -e --arg m "$monitor" 'any(.[]; .name != $m and .dpmsStatus)' >/dev/null; then
+      break
+    fi
+    sleep 0.5
+    hyprctl dispatch dpms off "$monitor" >/dev/null
+  done
+  rm -f "$pidfile"
+}
+
+case "${1:-}" in
+  stop) stop ;;
+  watch) watch ;;
+  *)
+    stop
+    hyprctl dispatch dpms off >/dev/null
+    setsid "$0" watch </dev/null >/dev/null 2>&1 &
+    echo $! >"$pidfile"
+    ;;
+esac

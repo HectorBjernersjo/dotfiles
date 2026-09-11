@@ -1,0 +1,7 @@
+#!/bin/sh
+# az på WSL öppnar annars alltid Windows standardwebbläsare (Firefox):
+# - az login går via MSAL som använder pythons webbrowser ($BROWSER) med explorer.exe som fallback.
+# - andra kommandon (az portal, az webapp browse...) kör `powershell.exe Start-Process '<url>'`.
+# Styr båda till Chrome via az-browser-shim/.
+shim="$HOME/dotfiles/bin/work/az-browser-shim"
+BROWSER="$shim/chrome" PATH="$shim:$PATH" exec /usr/sbin/az "$@"

@@ -1,3 +1,4 @@
+#:schema https://docs.jj-vcs.dev/latest/config-schema.json
 [user]
 name = "Hector Bjernersjö"
 email = "hector@bjernersjo.se"
@@ -8,4 +9,14 @@ default-command = "status"
 [aliases]
 # Pull the nearest ancestor bookmark up to @- (typically main before a push).
 tug = ["bookmark", "move", "--from", "heads(::@- & bookmarks())", "--to", "@-"]
-#:schema https://docs.jj-vcs.dev/latest/config-schema.json
+# Everything between trunk and @, plus the last 5 commits on trunk for context.
+sl = ["log", "-r", "trunk()::@ | ancestors(trunk(), 5)"]
+
+[working-copy]
+eol-conversion = "none"
+
+# Jobbidentitet för allt under ~/work, så att commits kopplas till HectorVisma och inte privata kontot.
+[[--scope]]
+--when.repositories = ["~/work"]
+[--scope.user]
+email = "hector.bjernersjo@visma.com"

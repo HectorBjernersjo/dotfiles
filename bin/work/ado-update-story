@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Uppdaterar fält på en befintlig User Story i Azure DevOps. Bara de flaggor
+# som anges ändras. Skriver ut id + url som json.
+#
+# Detta är den enda vägen agenter ska ha till az boards — se ado-common.sh.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() {
+  echo "Användning: ado-update-story --id N <en eller flera flaggor>" >&2
+  story_flags_help
+  exit 1
+}
+
+ID=
+parse_story_flags "$@"
+set -- "${REST[@]+"${REST[@]}"}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --id) ID=$2; shift 2 ;;
+    *) echo "Okänd flagga: $1" >&2; usage ;;
+  esac
+done
+[ -n "$ID" ] || usage
+
+build_story_fields
+if [ -z "$TITLE" ] && [ ${#FIELDS[@]} -eq 0 ]; then
+  echo "Inget att uppdatera." >&2
+  usage
+fi
+
+ARGS=(--org "$ORG" --id "$ID")
+[ -n "$TITLE" ] && ARGS+=(--title "$TITLE")
+[ ${#FIELDS[@]} -gt 0 ] && ARGS+=(--fields "${FIELDS[@]}")
+az boards work-item update "${ARGS[@]}" --output none
+
+echo "{\"id\": $ID, \"url\": \"$(story_url "$ID")\"}"

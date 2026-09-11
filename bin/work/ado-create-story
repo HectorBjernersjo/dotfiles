@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Skapar en User Story på Team Employee-boarden i Azure DevOps
+# (kolumn Active, swimlane Hector) och skriver ut id + url som json.
+#
+# Detta är den enda vägen agenter ska ha till az boards — se ado-common.sh.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() {
+  echo "Användning: ado-create-story <flaggor>" >&2
+  echo "Obligatoriska: --title --description --acceptance --classification --risk-impact --risk-likelihood --risk-comment" >&2
+  story_flags_help
+  exit 1
+}
+
+parse_story_flags "$@"
+[ ${#REST[@]} -eq 0 ] || { echo "Okänd flagga: ${REST[0]}" >&2; usage; }
+[ -n "$TITLE" ] && [ -n "$DESC" ] && [ -n "$AC" ] && [ -n "$CLASSIFICATION" ] || usage
+[ -n "$IMPACT" ] && [ -n "$RISKCOMMENT" ] || usage
+# Ingen release note är ett aktivt val, inte ett default.
+[ -n "$RN_HEADER" ] || RN_OFF=1
+
+build_story_fields
+FIELDS+=(
+  "System.AreaPath=HRM\\Team Employee"
+  "System.IterationPath=HRM\\HRM Sprints\\Employee"
+)
+
+ID=$(az boards work-item create --org "$ORG" --project "$PROJECT" \
+  --type "User Story" --title "$TITLE" \
+  --fields "${FIELDS[@]}" \
+  --query id -o tsv)
+
+# Nya items börjar i New; flytta till Active-kolumnen och Hectors swimlane.
+az boards work-item update --org "$ORG" --id "$ID" \
+  --fields "System.State=Active" "$LANE_FIELD=Hector" \
+  --output none
+
+echo "{\"id\": $ID, \"url\": \"$(story_url "$ID")\"}"

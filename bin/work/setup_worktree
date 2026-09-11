@@ -87,6 +87,7 @@ echo "Setup av workspace: $WS"
 #   arbetsdocs, http-filer och testscript.
 PERSONAL_LINKS=(
     Flex.Net/private.settings.jsonc
+    Flex.Net/private.flags.json
     Flex.Net/FlexHrm.Nova.Api/debug-auth.json
     .ignore
     docs

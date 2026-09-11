@@ -1,0 +1,8 @@
+#!/bin/sh
+# Används bara av ../az. Fångar `Start-Process '<url>'` och öppnar den i Chrome,
+# allt annat går vidare till riktiga powershell.exe.
+url=$(printf '%s' "$*" | sed -n "s/.*Start-Process '\(.*\)'.*/\1/p" | sed "s/''/'/g")
+if [ -n "$url" ]; then
+    exec "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" "$url"
+fi
+exec /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe "$@"

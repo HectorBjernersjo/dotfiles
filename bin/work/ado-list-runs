@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Listar senaste körningarna av en av våra fyra pipelines som json:
+# [{id, pipeline, status, result, branch, reason, commit, started, url}, ...].
+# Syfte: låta agenter hitta build-id:t att ge till ado-run-log utan att köra az direkt. Read-only.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-list-runs unit|integration|prtests|artifact|deploy [--pr N] [--top N]" >&2; exit 1; }
+[ -n "${1:-}" ] || usage
+KIND=$1; shift
+NAME=$(pipeline_name "$KIND")
+PR= TOP=10
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --pr) PR=$2; shift 2 ;;
+    --top) TOP=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+if [ -n "$PR" ] && { [ "$KIND" = artifact ] || [ "$KIND" = deploy ]; }; then
+  echo "$KIND körs på master och hör inte till något PR, skippa --pr" >&2
+  exit 1
+fi
+
+ID=$(az pipelines list --org "$ORG" --project "$PROJECT" --query "[?name=='$NAME'].id | [0]" -o tsv)
+[ -n "$ID" ] || { echo "Hittar ingen pipeline som heter '$NAME'" >&2; exit 1; }
+
+ARGS=(--org "$ORG" --project "$PROJECT" --pipeline-ids "$ID" --query-order QueueTimeDesc -o json)
+if [ -n "$PR" ]; then
+  ARGS+=(--branch "refs/pull/$PR/merge" --top "$TOP")
+else
+  # Hämtar extra så att det blir TOP kvar efter att merge queue-körningarna filtrerats bort.
+  ARGS+=(--top $((TOP * 3)))
+fi
+
+az pipelines runs list "${ARGS[@]}" | TOP=$TOP ORG=$ORG PROJECT=$PROJECT python3 -c "
+import json, os, sys
+runs = [
+    r for r in json.load(sys.stdin)
+    # Merge queue-körningarna rapporterar bara grönt utan att köra något, se DevOps/UnitTests.yml.
+    if not r['sourceBranch'].startswith('refs/heads/gh-readonly-queue/')
+][:int(os.environ['TOP'])]
+print(json.dumps([
+    {
+        'id': r['id'],
+        'pipeline': r['definition']['name'],
+        'status': r['status'],
+        'result': r.get('result'),
+        'branch': r['sourceBranch'],
+        'reason': r['reason'],
+        'commit': r.get('sourceVersion'),
+        'started': r.get('startTime'),
+        'url': f\"{os.environ['ORG']}/{os.environ['PROJECT']}/_build/results?buildId={r['id']}\",
+    }
+    for r in runs
+], ensure_ascii=False, indent=2))
+"

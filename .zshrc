@@ -118,11 +118,13 @@ export PATH="$DOTFILES_PATH/bin:$DOTFILES_PATH/bin/work:$PATH"
 
 
 # Dotnet setup
+export LD_LIBRARY_PATH=/opt/cuda/lib64:$LD_LIBRARY_PATH
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH=$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH
 export PATH=$PATH:~/programs/netcoredbg
+export MSBUILDDISABLENODEREUSE=1
+export CustomAfterMicrosoftCommonTargets="$DOTFILES_PATH/msbuild/prune-runtimes.targets"
 export PATH=/opt/cuda/bin:$PATH
-export LD_LIBRARY_PATH=/opt/cuda/lib64:$LD_LIBRARY_PATH
 
 # Go setup - keep GOPATH out of $HOME
 export GOPATH="${XDG_DATA_HOME:-$HOME/.local/share}/go"
@@ -196,3 +198,7 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 source ~/.zshrc.local
 export CHROME_EXECUTABLE=/usr/sbin/chromium
 # source /home/hector/.safe-chain/scripts/init-posix.sh # Safe-chain Zsh initialization script
+
+# Android SDK (Linux) för flutter-byggen mot emulatorn på Windows
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"

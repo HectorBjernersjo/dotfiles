@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Listar user stories i Hectors swimlane på Team Employee-boarden i Azure DevOps
+# och skriver ut dem som json: [{id, title, state, url}, ...].
+#
+# Syfte: låta agenter slå upp AB#-numret för en story (t.ex. till pr-descriptions)
+# utan att köra az direkt. Read-only.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+WIQL="SELECT [System.Id], [System.Title], [System.State]
+FROM WorkItems
+WHERE [System.TeamProject] = '$PROJECT'
+  AND [System.WorkItemType] = 'User Story'
+  AND [$LANE_FIELD] = 'Hector'
+  AND [System.State] NOT IN ('Closed', 'Removed')
+ORDER BY [System.ChangedDate] DESC"
+
+az boards query --org "$ORG" --project "$PROJECT" --wiql "$WIQL" -o json \
+| python3 -c "
+import json, sys
+items = json.load(sys.stdin)
+print(json.dumps([
+    {
+        'id': item['id'],
+        'title': item['fields']['System.Title'],
+        'state': item['fields']['System.State'],
+        'url': '$ORG/$PROJECT/_workitems/edit/' + str(item['id']),
+    }
+    for item in items
+], ensure_ascii=False, indent=2))
+"
