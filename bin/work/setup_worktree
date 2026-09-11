@@ -8,13 +8,12 @@
 #
 # Nya workspaces får en feature-root (tom, beskriven change direkt på master),
 # med -r adopteras <rev> som head istället. Working copyn blir i båda fallen
-# merge(head, base) — tweaks följer med i arbetsträdet men hamnar aldrig i
-# stacken. Heads som inte redan finns i main-megamergen läggs in som förälder
-# där (main blir stale, kör jj workspace update-stale där).
+# en tom change ovanpå head. Heads som inte redan finns i main-megamergen läggs
+# in som förälder där (main blir stale, kör jj workspace update-stale där).
+# Base-committen (personliga tweaks) finns bara i main, inte i features.
 #
 # Creds/miljö ligger i env-vars via ~/.zshrc.local. Det här scriptet hanterar
-# untracked personliga filer + byggsteg; trackade tweaks kommer från
-# base-committen via mergen.
+# untracked personliga filer + byggsteg.
 set -euo pipefail
 
 HRM_DIR="$HOME/work/HRM"
@@ -53,7 +52,7 @@ if [ -n "$SLUG" ]; then
                 jj describe -m "$SLUG: (wip)"
                 root=$(jj log --no-graph -r @ -T 'change_id')
             fi
-            jj new "$root" base -m "$SLUG: arbetsträd (stacken + base). Changes härifrån squashas ner i stacken, hamnar aldrig i PR."
+            jj new "$root" -m "$SLUG: arbetsträd. Changes härifrån squashas ner i stacken, hamnar aldrig i PR."
             # Lägg in featuren i main-megamergen om ingen förälder redan
             # täcker den (heden själv eller en descendant av den).
             if jj log --no-graph -r 'main@' -T '' >/dev/null 2>&1; then
