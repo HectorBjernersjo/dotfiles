@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Avbryter en körning av "UnitTests .NET" eller "IntegrationTests .NET" på en av Hectors egna brancher
+# (users/hebj01/*), till exempel en som ado-run-tests köade. Andras körningar och PR-körningar vägras.
+# Syfte: låta agenter stoppa en mätkörning när steget de mäter är klart, utan att köra az direkt.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-cancel-run --id N" >&2; exit 1; }
+ID=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --id) ID=$2; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ "$ID" =~ ^[0-9]+$ ]] || usage
+
+read -r PIPELINE BRANCH STATUS < <(az pipelines runs show --org "$ORG" --project "$PROJECT" --id "$ID" -o json \
+  | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['definition']['name'].replace(' ', '_'), r['sourceBranch'], r['status'])")
+PIPELINE=${PIPELINE//_/ }
+
+if [ "$PIPELINE" != "$(pipeline_name unit)" ] && [ "$PIPELINE" != "$(pipeline_name integration)" ]; then
+  echo "Vägrar avbryta $ID, den hör till \"$PIPELINE\". Bara unit och integration tillåts." >&2
+  exit 1
+fi
+case "$BRANCH" in
+  refs/heads/users/hebj01/*) ;;
+  *) echo "Vägrar avbryta $ID, den kör på $BRANCH. Bara users/hebj01/* tillåts." >&2; exit 1 ;;
+esac
+if [ "$STATUS" = completed ]; then
+  echo "$ID är redan klar." >&2
+  exit 0
+fi
+
+az pipelines build cancel --org "$ORG" --project "$PROJECT" --build-id "$ID" -o none
+echo "Avbröt $ID ($PIPELINE på $BRANCH)."

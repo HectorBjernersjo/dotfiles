@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Köar "UnitTests .NET" eller "IntegrationTests .NET" på en branch och skriver ut {id, branch, url} som json.
+# Bara Hectors egna brancher (users/hebj01/*) tillåts. master och merge queue-grenarna vägras,
+# PR-körningarna startar ändå av sig själva.
+# Syfte: låta agenter mäta en branch i samma pipeline som PR:erna utan att köra az direkt.
+# Avbryt en körning med ado-cancel-run.
+source "$(dirname "$(readlink -f "$0")")/ado-common.sh"
+
+usage() { echo "Användning: ado-run-tests unit|integration --branch users/hebj01/<branch>" >&2; exit 1; }
+KIND=${1:-}
+case "$KIND" in
+  unit|integration) shift ;;
+  *) usage ;;
+esac
+BRANCH=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --branch) BRANCH=${2#refs/heads/}; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$BRANCH" ] || usage
+case "$BRANCH" in
+  users/hebj01/*) ;;
+  *) echo "Vägrar köra på $BRANCH, bara users/hebj01/* tillåts." >&2; exit 1 ;;
+esac
+
+NAME=$(pipeline_name "$KIND")
+RUN=$(az pipelines run --org "$ORG" --project "$PROJECT" --name "$NAME" --branch "$BRANCH" -o json)
+echo "$RUN" | ORG=$ORG PROJECT=$PROJECT python3 -c "
+import json, os, sys
+r = json.load(sys.stdin)
+print(json.dumps({
+    'id': r['id'],
+    'branch': r['sourceBranch'],
+    'url': f\"{os.environ['ORG']}/{os.environ['PROJECT']}/_build/results?buildId={r['id']}\",
+}, indent=2))
+"
