@@ -1,5 +1,3 @@
-NVM=0;
-CONDA=0;
 NVIM_THEME=0;
 VIM_MODE=1;
 
@@ -87,48 +85,18 @@ if [ $NVIM_THEME ]; then
     }
 fi
 
-# eval $(thefuck --alias)
-
-if [ $CONDA ]; then
-    __conda_setup="$('/home/hector/miniconda3/bin/conda' 'shell.zsh' 'hook' 2> /dev/null)"
-    if [ $? -eq 0 ]; then
-        eval "$__conda_setup"
-    else
-        if [ -f "/home/hector/miniconda3/etc/profile.d/conda.sh" ]; then
-            . "/home/hector/miniconda3/etc/profile.d/conda.sh"
-        else
-            export PATH="/home/hector/miniconda3/bin:$PATH"
-        fi
-    fi
-    unset __conda_setup
-fi
 export CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1
 
-if (( NVM )); then
-    export NVM_DIR="$HOME/.nvm"
-    [ -s "/usr/share/nvm/nvm.sh" ] && \. "/usr/share/nvm/nvm.sh"  # This loads nvm
-    [ -s "/usr/share/nvm/bash_completion" ] && \. "/usr/share/nvm/bash_completion"  # This loads nvm bash_completion
-fi
-
 export PATH="$HOME/.local/bin:$PATH"
-export PATH=~/.npm-global/bin:$PATH
 export PATH="$HOME/.cargo/bin:$PATH"
-export PATH="$HOME/.local/share/gem/ruby/3.0.0/bin:$PATH"
 export PATH="$DOTFILES_PATH/bin:$DOTFILES_PATH/bin/work:$PATH"
 
 
 # Dotnet setup
-export LD_LIBRARY_PATH=/opt/cuda/lib64:$LD_LIBRARY_PATH
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH=$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH
-export PATH=$PATH:~/programs/netcoredbg
 export MSBUILDDISABLENODEREUSE=1
 export CustomAfterMicrosoftCommonTargets="$DOTFILES_PATH/msbuild/prune-runtimes.targets"
-export PATH=/opt/cuda/bin:$PATH
-
-# Go setup - keep GOPATH out of $HOME
-export GOPATH="${XDG_DATA_HOME:-$HOME/.local/share}/go"
-export GOBIN="$HOME/.local/bin"
 
 export PASSWORD_STORE_DIR=/home/hector/drive/Ica/password-store
 export EDITOR=nvim
