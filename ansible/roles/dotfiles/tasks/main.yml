@@ -57,7 +57,7 @@
 
 - name: Create dotfile symlinks
   ansible.builtin.file:
-    src: "{{ dotfiles_repo }}/{{ item.src }}"
+    src: "{{ item.src if item.src.startswith('/') else dotfiles_repo ~ '/' ~ item.src }}"
     dest: "{{ item.dest }}"
     state: link
     force: true

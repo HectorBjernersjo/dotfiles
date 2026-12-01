@@ -15,7 +15,7 @@
 
 # Outside the scan roots, so listed one by one.
 ~/dotfiles
-~/dotfiles/.config/nvim
+~/.config/nvim
 ~/.agents
 ~/test
 ~/obsidian

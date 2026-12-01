@@ -20,7 +20,7 @@
       "excludeBookmarks": []
     },
     {
-      "path": "~/dotfiles/.agents",
+      "path": "~/.agents",
       "url": "https://github.com/HectorBjernersjo/.agents.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
@@ -28,7 +28,7 @@
       "excludeBookmarks": []
     },
     {
-      "path": "~/dotfiles/.config/nvim",
+      "path": "~/.config/nvim",
       "url": "https://github.com/HectorBjernersjo/neovim-config.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",

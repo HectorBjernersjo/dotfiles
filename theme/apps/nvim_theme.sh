@@ -15,4 +15,4 @@ for server in /tmp/themelistener*; do
         nvim --server "$server" --remote-send ":colorscheme {$1}<CR>"
     fi
 done
-echo $1 > ~/dotfiles/.config/nvim/colorscheme.txt
+echo $1 > ~/.config/nvim/colorscheme.txt

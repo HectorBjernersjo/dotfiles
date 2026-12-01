@@ -4,6 +4,20 @@
 # repo that is missing and start the sync timer. Needs `gh auth login` to have
 # been run (private repos, HTTPS). Best-effort: a failure here must not abort
 # the run, just rerun the playbook after logging in.
+# Omarchy ships its own ~/.config/nvim. Move it aside so the clone below can
+# take its place (a directory that is already a jj repo is left alone).
+- name: Check for a foreign nvim config
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/nvim/.jj"
+  register: nvim_repo
+
+- name: Move a foreign nvim config aside
+  ansible.builtin.command:
+    cmd: "mv {{ ansible_facts.env.HOME }}/.config/nvim {{ ansible_facts.env.HOME }}/.config/nvim.dotfiles-bak"
+    removes: "{{ ansible_facts.env.HOME }}/.config/nvim"
+    creates: "{{ ansible_facts.env.HOME }}/.config/nvim.dotfiles-bak"
+  when: not nvim_repo.stat.exists
+
 - name: Install jjsync
   ansible.builtin.command:
     cmd: "{{ ansible_facts.env.HOME }}/.cargo/bin/cargo install --git https://github.com/HectorBjernersjo/jjsync --locked"

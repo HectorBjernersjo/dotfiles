@@ -25,12 +25,12 @@ dotfile_links:
   # file-level: ~/.config/jj also holds machine-local state (repos/)
   - { src: ".config/jj/config.toml", dest: "{{ ansible_facts.env.HOME }}/.config/jj/config.toml" }
   # global AGENTS.md, one source of truth linked into every AI tool's location
-  - { src: ".agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.claude/CLAUDE.md" }
-  - { src: ".agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.codex/AGENTS.md" }
-  - { src: ".agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.config/opencode/AGENTS.md" }
-  - { src: ".agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.cursor/rules/agents.mdc" }
+  # (~/.agents is its own repo, cloned by jjsync; an absolute src is used as is)
+  - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.claude/CLAUDE.md" }
+  - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.codex/AGENTS.md" }
+  - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.config/opencode/AGENTS.md" }
+  - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.cursor/rules/agents.mdc" }
   # directory-level (CLI/dev, all profiles)
-  - { src: ".config/nvim", dest: "{{ ansible_facts.env.HOME }}/.config/nvim" }
   - { src: ".config/tmux", dest: "{{ ansible_facts.env.HOME }}/.config/tmux" }
   - { src: ".config/fish", dest: "{{ ansible_facts.env.HOME }}/.config/fish" }
   - { src: ".config/starship", dest: "{{ ansible_facts.env.HOME }}/.config/starship" }
@@ -39,7 +39,6 @@ dotfile_links:
   - { src: ".config/jjsync", dest: "{{ ansible_facts.env.HOME }}/.config/jjsync" }
   # corc's shared project list; its machine-local state lives in ~/.local/state
   - { src: ".config/corc", dest: "{{ ansible_facts.env.HOME }}/.config/corc" }
-  - { src: ".agents", dest: "{{ ansible_facts.env.HOME }}/.agents" }
 
 # Desktop-only links (only applied when install_gui is true).
 gui_dotfile_links:
@@ -63,12 +62,11 @@ gui_dotfile_links:
 # nested clone leaves the parent's directory non-empty and its clone fails.
 # ---------------------------------------------------------------------------
 projects:
-  # Config repos that live INSIDE the dotfiles repo (listed in its .gitignore,
-  # ex-submodules). Cloned unpinned: whatever their default branch is at.
+  # Config repos with their own remotes, cloned straight to where they are used.
   - repo: "https://github.com/HectorBjernersjo/neovim-config.git"
-    dest: "{{ dotfiles_repo }}/.config/nvim"
+    dest: "{{ ansible_facts.env.HOME }}/.config/nvim"
   - repo: "https://github.com/HectorBjernersjo/.agents.git"
-    dest: "{{ dotfiles_repo }}/.agents"
+    dest: "{{ ansible_facts.env.HOME }}/.agents"
   # The gbandit monorepo: platform, cli and game-template in one private repo.
   # `main` is its default jj workspace; feature workspaces become siblings of it
   # (scripts/feature-start.sh), and dev-instances.txt lives in the parent.
