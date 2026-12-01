@@ -114,6 +114,38 @@
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
+    },
+    {
+      "path": "/home/hector/projects/cv",
+      "url": "git@github.com:HectorBjernersjo/cv.git",
+      "remote": "origin",
+      "refPrefix": "refs/jj-sync/",
+      "leakScan": true,
+      "excludeBookmarks": []
+    },
+    {
+      "path": "/home/hector/projects/gbandit-games",
+      "url": "git@github.com:HectorBjernersjo/gbandit-games.git",
+      "remote": "origin",
+      "refPrefix": "refs/jj-sync/",
+      "leakScan": true,
+      "excludeBookmarks": []
+    },
+    {
+      "path": "/home/hector/projects/lab",
+      "url": "git@github.com:HectorBjernersjo/lab.git",
+      "remote": "origin",
+      "refPrefix": "refs/jj-sync/",
+      "leakScan": true,
+      "excludeBookmarks": []
+    },
+    {
+      "path": "/home/hector/memories",
+      "url": "git@github.com:HectorBjernersjo/memories.git",
+      "remote": "origin",
+      "refPrefix": "refs/jj-sync/",
+      "leakScan": true,
+      "excludeBookmarks": []
     }
   ]
 }
