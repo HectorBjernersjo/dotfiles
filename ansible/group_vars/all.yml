@@ -89,3 +89,9 @@ projects:
 # .zshrc and the desktop configs reference them in-place via $DOTFILES_PATH ($HOME/dotfiles).
 # .zshrc.local is gitignored (machine-local secrets); a stub is created by the
 # dotfiles role so `source ~/.zshrc.local` never fails.
+
+# Drive-hosted assets symlinked into projects (src relative to ~/drive, dest
+# relative to ~). Desktop profile only, see the projects role.
+drive_links:
+  - { src: "Projects/gbandit-design-assets", dest: "projects/gbandit/design-assets" }
+  - { src: "Projects/sambeach/alfred.MOV", dest: "projects/lab/sambeach/alfred.MOV" }

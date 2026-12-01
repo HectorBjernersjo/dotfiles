@@ -4,103 +4,103 @@
   "idleIntervalSeconds": 900,
   "repos": [
     {
-      "path": "/home/hector/projects/jjsync",
-      "url": "git@github.com:HectorBjernersjo/jjsync.git",
+      "path": "~/projects/jjsync",
+      "url": "https://github.com/HectorBjernersjo/jjsync.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/dotfiles",
-      "url": "git@github.com:HectorBjernersjo/dotfiles.git",
+      "path": "~/dotfiles",
+      "url": "https://github.com/HectorBjernersjo/dotfiles.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/dotfiles/.agents",
-      "url": "git@github.com:HectorBjernersjo/.agents.git",
+      "path": "~/dotfiles/.agents",
+      "url": "https://github.com/HectorBjernersjo/.agents.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/dotfiles/.config/nvim",
-      "url": "git@github.com:HectorBjernersjo/neovim-config.git",
+      "path": "~/dotfiles/.config/nvim",
+      "url": "https://github.com/HectorBjernersjo/neovim-config.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/du-tree",
-      "url": "git@github.com:HectorBjernersjo/du-tree.git",
+      "path": "~/projects/du-tree",
+      "url": "https://github.com/HectorBjernersjo/du-tree.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/quim",
-      "url": "git@github.com:HectorBjernersjo/quim.git",
+      "path": "~/projects/quim",
+      "url": "https://github.com/HectorBjernersjo/quim.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/corc",
-      "url": "git@github.com:HectorBjernersjo/corc.git",
+      "path": "~/projects/corc",
+      "url": "https://github.com/HectorBjernersjo/corc.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/rexplore",
-      "url": "git@github.com:HectorBjernersjo/rexplore.git",
+      "path": "~/projects/rexplore",
+      "url": "https://github.com/HectorBjernersjo/rexplore.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/gbandit/main",
-      "url": "git@github.com:gbandit/gbandit.git",
+      "path": "~/projects/gbandit/main",
+      "url": "https://github.com/gbandit/gbandit.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/obsidian",
-      "url": "git@github.com:HectorBjernersjo/obsidian.git",
+      "path": "~/obsidian",
+      "url": "https://github.com/HectorBjernersjo/obsidian.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/ttop",
-      "url": "git@github.com:HectorBjernersjo/ttop.git",
+      "path": "~/projects/ttop",
+      "url": "https://github.com/HectorBjernersjo/ttop.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/health",
-      "url": "git@github.com:HectorBjernersjo/health.git",
+      "path": "~/health",
+      "url": "https://github.com/HectorBjernersjo/health.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/homelab",
+      "path": "~/projects/homelab",
       "url": "https://github.com/HectorBjernersjo/homelab.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
@@ -108,7 +108,7 @@
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/linux-kernel",
+      "path": "~/projects/linux-kernel",
       "url": "https://github.com/HectorBjernersjo/linux-kernel.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
@@ -116,32 +116,32 @@
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/cv",
-      "url": "git@github.com:HectorBjernersjo/cv.git",
+      "path": "~/projects/cv",
+      "url": "https://github.com/HectorBjernersjo/cv.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/gbandit-games",
-      "url": "git@github.com:HectorBjernersjo/gbandit-games.git",
+      "path": "~/projects/gbandit-games",
+      "url": "https://github.com/HectorBjernersjo/gbandit-games.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/projects/lab",
-      "url": "git@github.com:HectorBjernersjo/lab.git",
+      "path": "~/projects/lab",
+      "url": "https://github.com/HectorBjernersjo/lab.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,
       "excludeBookmarks": []
     },
     {
-      "path": "/home/hector/memories",
-      "url": "git@github.com:HectorBjernersjo/memories.git",
+      "path": "~/memories",
+      "url": "https://github.com/HectorBjernersjo/memories.git",
       "remote": "origin",
       "refPrefix": "refs/jj-sync/",
       "leakScan": true,

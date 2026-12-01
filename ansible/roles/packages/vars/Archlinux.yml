@@ -28,6 +28,7 @@ cli_packages:
   - pass
   - direnv
   - jujutsu          # provides `jj`
+  - gitleaks         # jjsync's leak gate fails closed without it
   - docker           # service enabled + user added to the docker group by the services role
   - npm              # for npm-installed CLIs below (nodejs is already a dep of other tools)
 

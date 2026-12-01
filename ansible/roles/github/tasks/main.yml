@@ -24,3 +24,32 @@
   ansible.builtin.debug:
     msg: "GitHub CLI is authenticated — HTTPS git auth is ready."
   when: gh_status.rc == 0
+
+# ---- per-machine SSH key ---------------------------------------------------
+# One key per machine, never copied between machines. GitHub goes over HTTPS,
+# so this key is only for servers: add the printed public key to their
+# authorized_keys (log in with the backed-up recovery key the first time).
+- name: Ensure ~/.ssh exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.ssh"
+    state: directory
+    mode: "0700"
+
+- name: Generate this machine's SSH key
+  ansible.builtin.command:
+    cmd: >-
+      ssh-keygen -t ed25519 -N "" -C "{{ ansible_facts.user_id }}@{{ ansible_facts.hostname }}"
+      -f {{ ansible_facts.env.HOME }}/.ssh/id_ed25519
+    creates: "{{ ansible_facts.env.HOME }}/.ssh/id_ed25519"
+  register: ssh_keygen
+
+- name: Read this machine's public SSH key
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.env.HOME }}/.ssh/id_ed25519.pub"
+  register: ssh_pubkey
+  when: ssh_keygen is changed
+
+- name: Show the new public SSH key
+  ansible.builtin.debug:
+    msg: "New SSH key for this machine, add it to your servers: {{ ssh_pubkey.content | b64decode | trim }}"
+  when: ssh_keygen is changed

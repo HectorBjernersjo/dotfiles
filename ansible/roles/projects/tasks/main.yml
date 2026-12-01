@@ -1,4 +1,30 @@
 ---
+# jjsync owns the repo list (~/.config/jjsync/config.json, linked by the
+# dotfiles role). Install it, then let `jjsync bootstrap` clone every configured
+# repo that is missing and start the sync timer. Needs `gh auth login` to have
+# been run (private repos, HTTPS). Best-effort: a failure here must not abort
+# the run, just rerun the playbook after logging in.
+- name: Install jjsync
+  ansible.builtin.command:
+    cmd: "{{ ansible_facts.env.HOME }}/.cargo/bin/cargo install --git https://github.com/HectorBjernersjo/jjsync --locked"
+    creates: "{{ ansible_facts.env.HOME }}/.cargo/bin/jjsync"
+  environment:
+    PATH: "{{ ansible_facts.env.HOME }}/.cargo/bin:{{ ansible_facts.env.PATH }}"
+  register: jjsync_install
+  ignore_errors: true
+
+- name: Clone all jjsync repos and start the timer
+  ansible.builtin.command:
+    cmd: "{{ ansible_facts.env.HOME }}/.cargo/bin/jjsync bootstrap"
+  environment:
+    PATH: "{{ ansible_facts.env.HOME }}/.cargo/bin:{{ ansible_facts.env.PATH }}"
+  register: jjsync_bootstrap
+  changed_when: "'cloning' in jjsync_bootstrap.stdout"
+  ignore_errors: true
+  when: jjsync_install is not failed
+
+# The `projects` list below is now only a fallback for its entries plus the
+# cargo_install flags: everything jjsync already cloned is skipped by `creates:`.
 # Clone personal projects as colocated jj repos (.jj/ + .git/ side by side).
 # HTTPS + the gh credential helper (see .gitconfig) means private repos clone
 # fine once `gh auth login` has been run — jj shells out to git for transport.
@@ -66,3 +92,20 @@
     - item.0.dest != item.1.dest
     - item.1.dest.startswith(item.0.dest ~ '/')
     - item.0.dest is directory
+
+# Large files live in Google Drive (Insync, ~/drive) and are symlinked into the
+# projects that use them. force: the link is created even before Insync has
+# synced the target. Skipped when the project itself is not cloned.
+- name: Link Drive-hosted assets into projects
+  ansible.builtin.file:
+    src: "{{ ansible_facts.env.HOME }}/drive/{{ item.src }}"
+    dest: "{{ ansible_facts.env.HOME }}/{{ item.dest }}"
+    state: link
+    force: true
+    follow: false
+  loop: "{{ drive_links | default([]) }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  when:
+    - install_gui | default(false)
+    - (ansible_facts.env.HOME ~ '/' ~ item.dest) | dirname is directory
