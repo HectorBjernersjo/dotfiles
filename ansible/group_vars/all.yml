@@ -95,3 +95,10 @@ projects:
 drive_links:
   - { src: "Projects/gbandit-design-assets", dest: "projects/gbandit/design-assets" }
   - { src: "Projects/sambeach/alfred.MOV", dest: "projects/lab/sambeach/alfred.MOV" }
+
+# GitHub is HTTPS + gh everywhere (see the github role). On a machine where gh
+# is logged in as another account (work), set this to true: personal repos are
+# then rewritten to SSH by ~/.gitconfig.local, while every URL in the shared
+# configs stays HTTPS. Run with `-e github_personal_via_ssh=true`.
+github_personal_via_ssh: false
+github_personal_owners: [HectorBjernersjo, gbandit]

@@ -10,3 +10,9 @@
 [credential "https://gist.github.com"]
 	helper = 
 	helper = !/usr/bin/gh auth git-credential
+
+# Machine-local overrides (not in this repo). On the work machine, where gh is
+# logged in as the work account, this file sends my personal repos over SSH
+# instead; the github role writes it when github_personal_via_ssh is true.
+[include]
+	path = ~/.gitconfig.local

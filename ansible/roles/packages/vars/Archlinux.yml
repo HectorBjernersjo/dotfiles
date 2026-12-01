@@ -30,6 +30,18 @@ cli_packages:
   - jujutsu          # provides `jj`
   - gitleaks         # jjsync's leak gate fails closed without it
   - docker           # service enabled + user added to the docker group by the services role
+  # cluster/ops tooling
+  - kubectl
+  - fluxcd
+  - sops
+  - age
+  - ansible
+  - postgresql       # psql client
+  - yq
+  - rsync
+  - 7zip
+  - incus
+  - opencode
   - npm              # for npm-installed CLIs below (nodejs is already a dep of other tools)
 
 # Repo (extra) GUI packages. Verify on a real Arch desktop — repo membership
@@ -62,6 +74,8 @@ gui_packages:
   - zenity
   - ttf-jetbrains-mono-nerd
   - ttf-iosevka-nerd
+  - vlc
+  - steam            # needs the multilib repo (enabled by Omarchy)
   - ttf-cascadia-mono-nerd   # CaskaydiaMono Nerd Font — the Ghostty/kitty font
 
 # Global npm packages. bitwarden-cli via npm like the other distros — the repo
@@ -76,3 +90,6 @@ aur_packages:
   - insync
   - kanata
   - xremap-hypr-bin
+  - openai-codex-bin
+  - claude-desktop-appimage
+  - chatgpt-desktop
