@@ -32,7 +32,7 @@ install_prereqs() {
   echo ">> Installing git + ansible via the system package manager..."
   case "$DISTRO_ID" in
     arch)
-      sudo pacman -Sy --noconfirm --needed git ansible ;;
+      sudo pacman -Sy --noconfirm --needed git ansible github-cli ;;
     debian|ubuntu|linuxmint|pop)
       sudo apt-get update && sudo apt-get install -y git ansible ;;
     fedora|rhel|centos)
@@ -67,6 +67,24 @@ if [ -z "$PROFILE" ]; then
 fi
 echo ">> Using profile: $PROFILE"
 
+# --- GitHub login ----------------------------------------------------------
+# Up front, so the playbook can clone the private repos in the same run. The
+# extra scope lets the github role upload this machine's SSH key.
+if command -v gh >/dev/null 2>&1 && ! gh auth status >/dev/null 2>&1; then
+  echo ">> Logging in to GitHub..."
+  gh auth login -h github.com -p https -w -s admin:public_key \
+    || echo ">> GitHub login skipped. Private repos will not clone; re-run after 'gh auth login'."
+fi
+
 # --- run -------------------------------------------------------------------
 cd "$REPO/ansible"
-exec ansible-playbook -i "inventory/${PROFILE}.yml" site.yml --ask-become-pass "${EXTRA_ARGS[@]}"
+ansible-playbook -i "inventory/${PROFILE}.yml" site.yml --ask-become-pass "${EXTRA_ARGS[@]}"
+
+# --- secrets ---------------------------------------------------------------
+# age keys, kubeconfigs and deploy keys come out of Bitwarden. Runs after the
+# playbook because that is what installs bw (npm) and links the zsh config that
+# puts it on PATH. Existing files are never overwritten.
+if [ ${#EXTRA_ARGS[@]} -eq 0 ]; then
+  echo ">> Fetching secrets from Bitwarden (Ctrl-C to skip)..."
+  zsh -ic 'bw-secrets pull' || echo ">> Secrets not fetched. Run 'bw-secrets pull' later."
+fi

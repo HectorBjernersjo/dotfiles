@@ -25,16 +25,21 @@ ansible-playbook -i inventory/wsl.yml site.yml --ask-become-pass --tags dotfiles
 ```
 The playbook is idempotent — re-running only changes what drifted.
 
-### GitHub auth & projects
-Auth to GitHub is HTTPS via the `gh` credential helper (already wired in
-`.gitconfig`). Run `gh auth login` once per machine and pushes work — no SSH key
-to manage. The `projects` role then clones my personal repos (see the `projects`
-list in `ansible/group_vars/all.yml`); private repos clone fine because `gh` is
-authenticated. Add a repo by appending `{ repo, dest }` to that list.
+### GitHub auth, projects & secrets
+`bootstrap.sh` runs `gh auth login` before the playbook, so auth to GitHub is
+HTTPS via the `gh` credential helper (wired in `.gitconfig`). The `github` role
+generates one SSH key per machine (`~/.ssh/id_ed25519`) and uploads its public
+half to GitHub. The `projects` role installs `jjsync` and lets `jjsync bootstrap`
+clone every repo in `.config/jjsync/config.json`, workspaces included.
+
+Secret files (age keys, kubeconfigs, deploy keys) live in Bitwarden as secure
+notes named `dotfiles: <path>`. `bin/bw-secrets` holds the list of paths:
+`bw-secrets push` uploads them from a machine that has them, and `bootstrap.sh`
+ends with `bw-secrets pull` to write them back out.
 
 ### jj & jjsync
 Every repo here is a **colocated jj repo** (`.jj/` next to `.git/`) — this one,
-the nvim config, and everything in the `projects` list. `jjsync` then pushes
+the nvim config, and everything jjsync clones. `jjsync` then pushes
 working-copy snapshots to `refs/jj-sync/*` on a 60s user timer so work follows
 me between machines; `~/.config/jjsync/config.json` lists the repos it watches,
 and `jjsync status` shows the timer and per-repo state. Add a repo with

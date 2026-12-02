@@ -15,9 +15,9 @@
 - name: Remind to authenticate with GitHub
   ansible.builtin.debug:
     msg: >-
-      Not logged in to GitHub CLI. Run `gh auth login` (choose HTTPS) once on
-      this machine — the git credential helper is already configured, so pushes
-      over HTTPS will work afterwards. No SSH key needed.
+      Not logged in to GitHub CLI. bootstrap.sh normally does this up front.
+      Run `gh auth login -p https -s admin:public_key`, then re-run the playbook
+      so the private repos clone.
   when: gh_status.rc != 0
 
 - name: Confirm GitHub auth is active
@@ -43,6 +43,17 @@
     creates: "{{ ansible_facts.env.HOME }}/.ssh/id_ed25519"
   register: ssh_keygen
 
+# Needs the admin:public_key scope, which bootstrap.sh asks for at login. On a
+# login without it this fails and prints the key to add by hand.
+- name: Add this machine's SSH key to GitHub
+  ansible.builtin.command:
+    cmd: >-
+      gh ssh-key add {{ ansible_facts.env.HOME }}/.ssh/id_ed25519.pub
+      --title "{{ ansible_facts.user_id }}@{{ ansible_facts.hostname }}"
+  register: gh_key_add
+  failed_when: false
+  when: ssh_keygen is changed and gh_status.rc == 0
+
 - name: Read this machine's public SSH key
   ansible.builtin.slurp:
     src: "{{ ansible_facts.env.HOME }}/.ssh/id_ed25519.pub"
@@ -51,7 +62,10 @@
 
 - name: Show the new public SSH key
   ansible.builtin.debug:
-    msg: "New SSH key for this machine, add it to your servers: {{ ssh_pubkey.content | b64decode | trim }}"
+    msg: >-
+      New SSH key for this machine
+      ({{ 'uploaded to GitHub' if (gh_key_add.rc | default(1)) == 0 else 'NOT uploaded to GitHub, add it by hand' }}):
+      {{ ssh_pubkey.content | b64decode | trim }}
   when: ssh_keygen is changed
 
 # ---- personal repos over SSH (work machine) --------------------------------
