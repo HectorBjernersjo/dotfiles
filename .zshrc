@@ -96,7 +96,7 @@ export PATH="$DOTFILES_PATH/bin:$DOTFILES_PATH/bin/work:$PATH"
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH=$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH
 export MSBUILDDISABLENODEREUSE=1
-export CustomAfterMicrosoftCommonTargets="$DOTFILES_PATH/msbuild/prune-runtimes.targets"
+export CustomAfterMicrosoftCommonTargets="$DOTFILES_PATH/.config/msbuild/prune-runtimes.targets"
 
 export PASSWORD_STORE_DIR=/home/hector/drive/Ica/password-store
 export EDITOR=nvim
