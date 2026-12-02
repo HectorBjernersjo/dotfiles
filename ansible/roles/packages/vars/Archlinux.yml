@@ -89,7 +89,6 @@ aur_packages:
   - spotify
   - insync
   - kanata
-  - xremap-hypr-bin
   - openai-codex-bin
   - claude-desktop-appimage
   - chatgpt-desktop

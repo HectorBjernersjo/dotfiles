@@ -29,8 +29,6 @@ cp "$HOME/.config/starship/$STARSHIP_THEME.toml" "$HOME/.config/starship.toml"
 
 # --- Sway / Hyprland ---
 # You can use the same theme file for both if they follow a similar format
-echo "include ./themes/$THEME" > "$HOME/.config/sway/theme"
-swaymsg reload &> /dev/null
 
 echo "source=./themes/$THEME.conf" > "$HOME/.config/hypr/theme.conf"
 

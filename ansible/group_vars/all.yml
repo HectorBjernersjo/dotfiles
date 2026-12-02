@@ -32,7 +32,6 @@ dotfile_links:
   - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.cursor/rules/agents.mdc" }
   # directory-level (CLI/dev, all profiles)
   - { src: ".config/tmux", dest: "{{ ansible_facts.env.HOME }}/.config/tmux" }
-  - { src: ".config/fish", dest: "{{ ansible_facts.env.HOME }}/.config/fish" }
   - { src: ".config/starship", dest: "{{ ansible_facts.env.HOME }}/.config/starship" }
   - { src: ".config/systemd", dest: "{{ ansible_facts.env.HOME }}/.config/systemd" }
   # config.local.json is machine-local, ignored via .config/jjsync/.gitignore
@@ -45,7 +44,6 @@ gui_dotfile_links:
   - { src: ".config/hypr", dest: "{{ ansible_facts.env.HOME }}/.config/hypr" }
   - { src: ".config/waybar", dest: "{{ ansible_facts.env.HOME }}/.config/waybar" }
   - { src: ".config/wofi", dest: "{{ ansible_facts.env.HOME }}/.config/wofi" }
-  - { src: ".config/sway", dest: "{{ ansible_facts.env.HOME }}/.config/sway" }
   - { src: ".config/ghostty", dest: "{{ ansible_facts.env.HOME }}/.config/ghostty" }
   - { src: ".config/kitty", dest: "{{ ansible_facts.env.HOME }}/.config/kitty" }
   # Picks the default terminal for xdg-terminal-exec (Ghostty; kitty stays installed).
@@ -53,7 +51,6 @@ gui_dotfile_links:
   - { src: ".config/gtk-3.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-3.0" }
   - { src: ".config/gtk-4.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-4.0" }
   - { src: ".config/kanata", dest: "{{ ansible_facts.env.HOME }}/.config/kanata" }
-  - { src: ".config/xremap", dest: "{{ ansible_facts.env.HOME }}/.config/xremap" }
 
 # ---------------------------------------------------------------------------
 # Personal projects, cloned as colocated jj repos (HTTPS; gh credential
