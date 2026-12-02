@@ -3,7 +3,7 @@
 One folder per desktop. `desktop` in `ansible/group_vars/desktop.yml` names the
 one a machine runs, and `desktop_links` in `ansible/group_vars/all.yml` lists
 the files that get linked into `~/.config` for it. Configs every machine shares
-(tmux, jj, starship, kanata, the jjsync and squat_reminder units) stay in
+(tmux, jj, starship, kanata, ghostty, the jjsync and squat_reminder units) stay in
 `.config/` at the repo root.
 
 ## omarchy
@@ -17,7 +17,6 @@ what to port, not something to link over a fresh install.
   compose on caps, `display-off` on idle for the HDMI screen, the xrandr
   primary for Wine/Proton, Steam on HDMI-A-1.
 - `waybar/` is my bar, a full copy that diverged from the stock one.
-- `ghostty/`, `kitty/` and `xdg-terminals.list` make Ghostty the terminal.
 - `systemd/user/` has the units I added on top of Omarchy's.
 - `omarchy/hooks/theme-set` switches the nvim theme when Omarchy switches.
 - `omarchy/themes/*/tmux.conf` are tmux themes per Omarchy theme. On 3.8 they

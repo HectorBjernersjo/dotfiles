@@ -44,6 +44,9 @@ dotfile_links:
 # Links for every machine with a GUI, whatever desktop it runs.
 gui_dotfile_links:
   - { src: ".config/kanata", dest: "{{ ansible_facts.env.HOME }}/.config/kanata" }
+  - { src: ".config/ghostty", dest: "{{ ansible_facts.env.HOME }}/.config/ghostty" }
+  # Picks the default terminal for xdg-terminal-exec (Ghostty).
+  - { src: ".config/xdg-terminals.list", dest: "{{ ansible_facts.env.HOME }}/.config/xdg-terminals.list" }
 
 # Links per desktop, picked by `desktop`. Each desktop owns its files outright,
 # so nothing here overlaps with the lists above.
