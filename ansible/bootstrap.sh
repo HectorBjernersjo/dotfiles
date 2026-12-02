@@ -81,7 +81,7 @@ cd "$REPO/ansible"
 ansible-playbook -i "inventory/${PROFILE}.yml" site.yml --ask-become-pass "${EXTRA_ARGS[@]}"
 
 # --- secrets ---------------------------------------------------------------
-# age keys, kubeconfigs and deploy keys come out of Bitwarden. Runs after the
+# The age keys come out of Bitwarden. Runs after the
 # playbook because that is what installs bw (npm) and links the zsh config that
 # puts it on PATH. Existing files are never overwritten.
 if [ ${#EXTRA_ARGS[@]} -eq 0 ]; then

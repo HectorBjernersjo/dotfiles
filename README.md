@@ -32,7 +32,7 @@ generates one SSH key per machine (`~/.ssh/id_ed25519`) and uploads its public
 half to GitHub. The `projects` role installs `jjsync` and lets `jjsync bootstrap`
 clone every repo in `.config/jjsync/config.json`, workspaces included.
 
-Secret files (age keys, kubeconfigs, deploy keys) live in Bitwarden as secure
+The two age keys live in Bitwarden as secure
 notes named `dotfiles: <path>`. `bin/bw-secrets` holds the list of paths:
 `bw-secrets push` uploads them from a machine that has them, and `bootstrap.sh`
 ends with `bw-secrets pull` to write them back out.
