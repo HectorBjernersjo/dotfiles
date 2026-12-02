@@ -1,5 +1,0 @@
-[Unit]
-Description=Squat Reminder Notification
-
-[Service]
-ExecStart=/home/hector/dotfiles/bin/squat_reminder.sh

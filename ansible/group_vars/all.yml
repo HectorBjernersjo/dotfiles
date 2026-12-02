@@ -5,11 +5,9 @@ dotfiles_repo: "{{ playbook_dir | dirname }}"
 # Pinned versions for toolchain installers (bump when you want a new major).
 dotnet_channel: "8.0"
 
-# Optional config overlay: every directory/file in overlays/<name>/.config/
-# is linked into ~/.config/ INSTEAD of the same-named entry from .config/.
-# Lets a machine run divergent configs (e.g. Omarchy) without touching the
-# defaults. Empty string = no overlay.
-overlay: ""
+# Which desktop's configs to link from desktops/<name>/. Empty string links
+# none, which is right for wsl and for a desktop you want to leave untouched.
+desktop: ""
 
 # ---------------------------------------------------------------------------
 # Symlink map. `src` is relative to the repo root, `dest` is an absolute path.
@@ -33,24 +31,35 @@ dotfile_links:
   # directory-level (CLI/dev, all profiles)
   - { src: ".config/tmux", dest: "{{ ansible_facts.env.HOME }}/.config/tmux" }
   - { src: ".config/starship", dest: "{{ ansible_facts.env.HOME }}/.config/starship" }
-  - { src: ".config/systemd", dest: "{{ ansible_facts.env.HOME }}/.config/systemd" }
+  # file-level: the desktop (Omarchy) keeps its own units in ~/.config/systemd/user
+  - { src: ".config/systemd/user/jjsync.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/jjsync.service" }
+  - { src: ".config/systemd/user/jjsync.timer", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/jjsync.timer" }
+  - { src: ".config/systemd/user/squat_reminder.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/squat_reminder.service" }
+  - { src: ".config/systemd/user/squat_reminder.timer", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/squat_reminder.timer" }
   # config.local.json is machine-local, ignored via .config/jjsync/.gitignore
   - { src: ".config/jjsync", dest: "{{ ansible_facts.env.HOME }}/.config/jjsync" }
   # corc's shared project list; its machine-local state lives in ~/.local/state
   - { src: ".config/corc", dest: "{{ ansible_facts.env.HOME }}/.config/corc" }
 
-# Desktop-only links (only applied when install_gui is true).
+# Links for every machine with a GUI, whatever desktop it runs.
 gui_dotfile_links:
-  - { src: ".config/hypr", dest: "{{ ansible_facts.env.HOME }}/.config/hypr" }
-  - { src: ".config/waybar", dest: "{{ ansible_facts.env.HOME }}/.config/waybar" }
-  - { src: ".config/wofi", dest: "{{ ansible_facts.env.HOME }}/.config/wofi" }
-  - { src: ".config/ghostty", dest: "{{ ansible_facts.env.HOME }}/.config/ghostty" }
-  - { src: ".config/kitty", dest: "{{ ansible_facts.env.HOME }}/.config/kitty" }
-  # Picks the default terminal for xdg-terminal-exec (Ghostty; kitty stays installed).
-  - { src: ".config/xdg-terminals.list", dest: "{{ ansible_facts.env.HOME }}/.config/xdg-terminals.list" }
-  - { src: ".config/gtk-3.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-3.0" }
-  - { src: ".config/gtk-4.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-4.0" }
   - { src: ".config/kanata", dest: "{{ ansible_facts.env.HOME }}/.config/kanata" }
+
+# Links per desktop, picked by `desktop`. Each desktop owns its files outright,
+# so nothing here overlaps with the lists above.
+desktop_links:
+  # Empty until the configs are ported to Omarchy 4. desktops/omarchy/ still
+  # holds the 3.8 files (hypr .conf, waybar), and linking those over a fresh
+  # install would replace what Omarchy ships.
+  omarchy: []
+  # My own Hyprland setup from before Omarchy. Not run since, expect repairs.
+  hyprland:
+    - { src: "desktops/hyprland/hypr", dest: "{{ ansible_facts.env.HOME }}/.config/hypr" }
+    - { src: "desktops/hyprland/waybar", dest: "{{ ansible_facts.env.HOME }}/.config/waybar" }
+    - { src: "desktops/hyprland/wofi", dest: "{{ ansible_facts.env.HOME }}/.config/wofi" }
+    - { src: "desktops/hyprland/kitty", dest: "{{ ansible_facts.env.HOME }}/.config/kitty" }
+    - { src: "desktops/hyprland/gtk-3.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-3.0" }
+    - { src: "desktops/hyprland/gtk-4.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-4.0" }
 
 # ---------------------------------------------------------------------------
 # Personal projects, cloned as colocated jj repos (HTTPS; gh credential
@@ -80,8 +89,7 @@ projects:
     dest: "{{ ansible_facts.env.HOME }}/projects/corc"
     cargo_install: true
 
-# NOTE: bin/, theme/ and wallpapers/ are intentionally NOT linked —
-# .zshrc and the desktop configs reference them in-place via $DOTFILES_PATH ($HOME/dotfiles).
+# NOTE: bin/ is not linked, .zshrc puts it on PATH from $DOTFILES_PATH ($HOME/dotfiles).
 # .zshrc.local is gitignored (machine-local secrets); a stub is created by the
 # dotfiles role so `source ~/.zshrc.local` never fails.
 

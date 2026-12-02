@@ -1,10 +1,14 @@
 # My Dotfiles
 ## Installation
-Provisioned with **Ansible**. Works on Arch today (Debian/Fedora scaffolding is in place but unverified). NixOS machines keep using the flake in `nixos/` — Ansible is only for non-NixOS boxes.
+Provisioned with **Ansible**. Works on Arch today (Debian/Fedora scaffolding is in place but unverified).
 
 There are two profiles:
-- **wsl** — CLI/dev tooling only (zsh, tmux, nvim, cargo, uv, dotnet, fnm…)
-- **desktop** — everything above plus the full Wayland/Hyprland GUI stack
+- **wsl** is CLI/dev tooling only (zsh, tmux, nvim, cargo, uv, dotnet, fnm…)
+- **desktop** is everything above plus GUI packages, kanata, and the configs of one desktop from `desktops/`
+
+`desktop` in `ansible/group_vars/desktop.yml` picks which desktop to link, and
+`desktop_links` in `ansible/group_vars/all.yml` lists what each one links. See
+`desktops/README.md`.
 
 ### Fresh machine
 ```bash
@@ -49,57 +53,9 @@ pre-existing real file at a link target is moved aside to `<file>.dotfiles-bak`
 before the symlink is created.
 
 ## Layout
-- `ansible/` — provisioning (see above)
-- `nixos/` — flake for the NixOS machines
-- `.config/`, `.zshrc`, `.gitconfig`, `.ssh/` — the actual dotfiles, symlinked by the `dotfiles` role
-- `bin/` — scripts on PATH (`bin/work/` holds work-specific ones)
-- `theme/` — the theme switcher and everything it touches (including the firefox chrome)
-- `wallpapers/` — wallpapers, organized per theme
-- `windows/` — AutoHotkey/GlazeWM/Rio config for the Windows host (copies, not symlinks — see `windows/README.md`)
-- `docs/` — README assets
-
-## Screenshots
-![Screenshot 1](./docs/gruvbox.png)
-![Screenshot 2](./docs/tokyo-night.png)
-![Screenshot 2](./docs/tokyo-night-firefox.png)
-
-## Theme switcher
-Doing SUPER + , opens the theme switcher, it currently has 4 themes (perhaps more if i haven't updated this text). It is integrated with:
-- kitty
-- swww (wallpaper app)
-- hyprland (borders and stuff)
-- waybar
-- tmux
-- neovim
-- firefox (changes the background in new tabs)
-- starship
-
-All the theme switcher scripts can be found in the `theme/` directory, most of the scripts are simple and just modify some config file.
-You need to start neovim with --listen themelistener each time if you want active sessions to switch automatically. You can do that like this:
-
-```bash
-nvim_random_listen() {
-    local random_number=$(od -An -N2 -i /dev/random | tr -d ' ')
-    local server_name="/tmp/themelistener${random_number}"
-    nvim --listen "$server_name" "$@"
-}
-
-# Alias the nvim command to use the function
-alias nvim="nvim_random_listen"
-```
-
-### Background switcher
-You can also switch background style with SUPER + . (dot).
-
-It checks what folders exists in the theme background folder, for example dotfiles/tokyo-night/real and lets you choose between them.
-
-To get a new background of the same style use SUPER + -
-
-## Controls
-Move around with SUPER + hjkl or SUPER + arrow keys.
-
-Move workspace with SUPER + 1-9 or SUPER + one of many letters to enter a programs workspace,
-
-for example SUPER + n will allways to to a terminal and SUPER + i to Google Chrome
-
-You can see the rest in the hyprland config
+- `ansible/` is the provisioning (see above)
+- `.config/`, `.zshrc`, `.gitconfig`, `.ssh/` are the dotfiles every machine gets, symlinked by the `dotfiles` role
+- `desktops/` holds one folder per desktop: `omarchy/` and my older `hyprland/` setup with its theme switcher and wallpapers
+- `bin/` holds scripts on PATH (`bin/work/` holds work-specific ones)
+- `windows/` is AutoHotkey/GlazeWM/Rio config for the Windows host (copies, not symlinks, see `windows/README.md`)
+- `docs/` holds screenshots
