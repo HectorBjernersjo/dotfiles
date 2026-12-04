@@ -14,6 +14,9 @@ window-decoration = none
 # there is no way to pad the shell alone.
 window-padding-x = 0
 window-padding-y = 0
+# The rows never fill the window exactly; split the leftover between the top
+# and bottom edge, so less of it shows under the tmux bar.
+window-padding-balance = true
 confirm-close-surface = false
 resize-overlay = never
 gtk-toolbar-style = flat

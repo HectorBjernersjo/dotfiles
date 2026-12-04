@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Pappa
+Comment=Crilles skrivbord på båda skärmarna
+Keywords=crille;
+Icon=user-home
+Exec=sh -c "\\$HOME/dotfiles/bin/pappa on"
+Terminal=false

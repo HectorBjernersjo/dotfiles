@@ -1,0 +1,34 @@
+# Original gruvbox (morhetz) instead of Omarchy's Gruvbox Material palette,
+# which is noticeably more muted. Overlays the stock theme: everything else
+# (neovim.lua = ellisonleao/gruvbox.nvim, backgrounds, icons) comes from it.
+mode = "dark"
+
+accent = "#83a598"
+selection = "#504945"
+muted = "#928374"
+
+background = "#282828"
+dark_background = "#1d2021"
+darker_background = "#161616"
+lighter_background = "#3c3836"
+
+foreground = "#ebdbb2"
+dark_foreground = "#a89984"
+light_foreground = "#d5c4a1"
+bright_foreground = "#ebdbb2"
+
+red = "#cc241d"
+yellow = "#d79921"
+orange = "#d65d0e"
+green = "#98971a"
+cyan = "#689d6a"
+blue = "#458588"
+magenta = "#b16286"
+brown = "#70432e"
+
+bright_red = "#fb4934"
+bright_yellow = "#fabd2f"
+bright_green = "#b8bb26"
+bright_cyan = "#8ec07c"
+bright_blue = "#83a598"
+bright_magenta = "#d3869b"

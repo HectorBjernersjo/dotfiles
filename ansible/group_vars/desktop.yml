@@ -2,9 +2,8 @@
 profile: desktop
 install_gui: true
 
-# This desktop currently runs Omarchy — its configs override the defaults.
-# Remove (or set to "") when migrating off Omarchy, then rerun the playbook.
-overlay: omarchy
+# This desktop runs Omarchy. See desktop_links in all.yml for what that links.
+desktop: omarchy
 
 # Packages from the GUI/AUR lists to skip on this machine. Omarchy brings its own
 # bar/launcher/wallpaper (Quickshell), ships ttf-jetbrains-mono-nerd-basic (which

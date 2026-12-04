@@ -1,0 +1,8 @@
+# Started by stay-awake-inhibit.path while the Stay Awake marker exists. Holds
+# an idle inhibitor until the marker is gone, so hypridle neither turns the
+# screens off nor suspends. Its timers start over when the inhibitor goes.
+[Unit]
+Description=Hold an idle inhibitor while Omarchy's Stay Awake is on
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=idle --who="Omarchy Stay Awake" --why="Stay Awake is on" --mode=block /usr/bin/bash -c 'while [[ -f $1 ]]; do sleep 2; done' _ %h/.local/state/omarchy/indicators/stay-awake

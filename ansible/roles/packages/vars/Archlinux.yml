@@ -51,6 +51,7 @@ gui_packages:
   - waybar
   - wofi
   - ghostty          # default terminal (via ~/.config/xdg-terminals.list)
+  - hypridle         # idle on Omarchy: screens off + suspend (desktops/omarchy/hypr/hypridle.conf)
   - kitty            # kept as a fallback terminal; not the default
   - swww
   - grim

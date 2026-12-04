@@ -1,0 +1,117 @@
+--- a/Bar.qml
++++ b/Bar.qml
+@@ -756,6 +756,18 @@
+   readonly property bool vertical: position === "left" || position === "right"
+   readonly property int barSize: vertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal
+ 
++  // hector.bar: a clone of omarchy.bar drawn as islands, like my old waybar.
++  // A horizontal bar gets a see-through strip with `islandMargin` of free space
++  // on its screen-edge side, and each of left, center and right sits on its own
++  // rounded background. Everything else is Omarchy's bar as cloned.
++  readonly property bool islands: !vertical
++  // islandMargin matches Hyprland's gaps_out (looknfeel.lua), so the islands
++  // line up with the windows below them.
++  readonly property int islandMargin: islands ? 8 : 0
++  readonly property int islandPadding: 10
++  readonly property int islandVerticalPadding: islands ? 2 : 0
++  readonly property int islandRadius: 8
++
+   // Display cutouts (a camera notch) the platform's own package describes in
+   // the fixed platform root, which no environment variable moves. Most machines
+   // have none. It is read as the shell starts (blockLoading), so a bar surface
+@@ -804,7 +816,7 @@
+   // intentionally taller bar still wins.
+   function thicknessFor(screen) {
+     if (root.vertical || !screen) return root.barSize
+-    return Math.max(root.barSize, BarModel.notchFloor(root.displayCutouts, root.position, screen.name, screen.width, screen.height, screen.devicePixelRatio, root.panelModeFor(screen), Style.bar.notchHeight))
++    return root.islandMargin + root.islandVerticalPadding * 2 + Math.max(root.barSize, BarModel.notchFloor(root.displayCutouts, root.position, screen.name, screen.width, screen.height, screen.devicePixelRatio, root.panelModeFor(screen), Style.bar.notchHeight))
+   }
+ 
+   // Each screen's bar thickness, by screen name: barSize, or more where a notch
+@@ -2169,7 +2181,7 @@
+ 
+       Rectangle {
+         anchors.fill: parent
+-        color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
++        color: (root.islands || root.transparent) ? "transparent" : (root.glassy ? root.glassBackground : root.background)
+       }
+ 
+       // Fills a clear or glassy bar with the theme background while the Quake
+@@ -2270,9 +2282,14 @@
+ 
+       Item {
+         anchors.fill: parent
++        anchors.topMargin: root.position === "top" ? root.islandMargin : 0
++        anchors.bottomMargin: root.position === "bottom" ? root.islandMargin : 0
+ 
+         WidgetPool { id: horizontalPool }
+ 
++        Island { target: leftModules }
++        Island { target: rightModules }
++
+         CenterModules {
+           anchors.fill: parent
+           window: barWindow
+@@ -2281,10 +2298,11 @@
+         }
+ 
+         LeftModules {
++          id: leftModules
+           window: barWindow
+           pool: horizontalPool
+           anchors.left: parent.left
+-          anchors.leftMargin: Style.space(8)
++          anchors.leftMargin: root.islands ? root.islandMargin + root.islandPadding : Style.space(8)
+           anchors.verticalCenter: parent.verticalCenter
+         }
+ 
+@@ -2293,7 +2311,7 @@
+           pool: horizontalPool
+           id: rightModules
+           anchors.right: parent.right
+-          anchors.rightMargin: Style.space(8)
++          anchors.rightMargin: root.islands ? root.islandMargin + root.islandPadding : Style.space(8)
+           anchors.verticalCenter: parent.verticalCenter
+         }
+ 
+@@ -2682,6 +2700,20 @@
+       x: root.vertical ? 0 : (sections.besideRight ? beginList.width : Math.round((sections.width - width) / 2))
+       y: root.vertical ? Math.round((sections.height - height) / 2) : 0
+     }
++
++    // hector.bar: one island behind centerBegin, center and centerEnd.
++    Rectangle {
++      readonly property real start: beginList.width > 0 ? beginList.x : centerBox.x
++      readonly property real span: beginList.width + centerBox.width + endList.width
++      visible: root.islands && sections.active && span > 0
++      z: -1
++      x: start - root.islandPadding
++      y: 0
++      width: span + root.islandPadding * 2
++      height: sections.height
++      radius: root.islandRadius
++      color: root.glassy ? root.glassBackground : root.background
++    }
+   }
+ 
+   // The middle of the bar: the center section's widgets, centered as one
+@@ -2732,6 +2764,19 @@
+     }
+   }
+ 
++  // hector.bar: a rounded background behind a section of the bar.
++  component Island: Rectangle {
++    property Item target: null
++    visible: root.islands && !!target && target.width > 0
++    z: -1
++    x: target ? target.x - root.islandPadding : 0
++    y: 0
++    width: target ? target.width + root.islandPadding * 2 : 0
++    height: parent ? parent.height : 0
++    radius: root.islandRadius
++    color: root.glassy ? root.glassBackground : root.background
++  }
++
+   // The outline of a dragged widget's room, inset from its edges: on the
+   // ghost, on the room it leaves, and on the room it would land in.
+   component RoomOutline: BorderSurface {

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Hector
+Comment=Tillbaka till Hectors skrivbord
+Icon=user-home
+Exec=sh -c "\\$HOME/dotfiles/bin/pappa off"
+Terminal=false

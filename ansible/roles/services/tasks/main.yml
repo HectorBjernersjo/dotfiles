@@ -24,6 +24,26 @@
         enabled: true
         state: started
 
+    # Omarchy 4's own idle can't turn screens off or suspend; hypridle does
+    # (config linked from desktops/omarchy/hypr/hypridle.conf).
+    - name: Enable hypridle
+      ansible.builtin.systemd_service:
+        scope: user
+        name: hypridle.service
+        enabled: true
+        state: started
+      when: desktop == "omarchy"
+
+    # Omarchy's Stay Awake toggle only writes a marker file; this turns it into
+    # an idle inhibitor that hypridle honours.
+    - name: Enable the Stay Awake idle inhibitor
+      ansible.builtin.systemd_service:
+        scope: user
+        name: stay-awake-inhibit.path
+        enabled: true
+        state: started
+      when: desktop == "omarchy"
+
 - name: Note skipped user services
   ansible.builtin.debug:
     msg: "No user systemd bus available — skipped user service setup (enable squat_reminder.timer manually later)."
@@ -51,16 +71,12 @@
   become: true
   when: install_gui | default(false)
   block:
-    - name: Ensure /etc/kanata exists
-      ansible.builtin.file:
-        path: /etc/kanata
-        state: directory
-        mode: "0755"
-
-    - name: Link kanata keyboard config into /etc/kanata
+    # The AUR package's kanata.service runs `kanata --cfg %E/kanata.kbd`,
+    # i.e. /etc/kanata.kbd.
+    - name: Link kanata keyboard config to /etc/kanata.kbd
       ansible.builtin.file:
         src: "{{ dotfiles_repo }}/.config/kanata/config.kbd"
-        dest: /etc/kanata/kanata.kbd
+        dest: /etc/kanata.kbd
         state: link
         force: true
 

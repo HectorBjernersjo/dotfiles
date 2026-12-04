@@ -5,11 +5,9 @@ dotfiles_repo: "{{ playbook_dir | dirname }}"
 # Pinned versions for toolchain installers (bump when you want a new major).
 dotnet_channel: "8.0"
 
-# Optional config overlay: every directory/file in overlays/<name>/.config/
-# is linked into ~/.config/ INSTEAD of the same-named entry from .config/.
-# Lets a machine run divergent configs (e.g. Omarchy) without touching the
-# defaults. Empty string = no overlay.
-overlay: ""
+# Which desktop's configs to link from desktops/<name>/. Empty string links
+# none, which is right for wsl and for a desktop you want to leave untouched.
+desktop: ""
 
 # ---------------------------------------------------------------------------
 # Symlink map. `src` is relative to the repo root, `dest` is an absolute path.
@@ -30,12 +28,13 @@ dotfile_links:
   - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.codex/AGENTS.md" }
   - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.config/opencode/AGENTS.md" }
   - { src: "{{ ansible_facts.env.HOME }}/.agents/AGENTS.md", dest: "{{ ansible_facts.env.HOME }}/.cursor/rules/agents.mdc" }
+  # file-level: ~/.claude is mostly machine state (sessions, todos, projects/)
+  - { src: ".config/claude/settings.json", dest: "{{ ansible_facts.env.HOME }}/.claude/settings.json" }
+  - { src: ".config/claude/statusline.sh", dest: "{{ ansible_facts.env.HOME }}/.claude/statusline.sh" }
   # directory-level (CLI/dev, all profiles)
   - { src: ".config/tmux", dest: "{{ ansible_facts.env.HOME }}/.config/tmux" }
-  - { src: ".config/fish", dest: "{{ ansible_facts.env.HOME }}/.config/fish" }
   - { src: ".config/starship", dest: "{{ ansible_facts.env.HOME }}/.config/starship" }
-  # file-level: ~/.config/systemd/user also holds enablement symlinks (*.wants/)
-  # that Omarchy and `systemctl --user enable` write, so the dir stays real.
+  # file-level: the desktop (Omarchy) keeps its own units in ~/.config/systemd/user
   - { src: ".config/systemd/user/jjsync.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/jjsync.service" }
   - { src: ".config/systemd/user/jjsync.timer", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/jjsync.timer" }
   - { src: ".config/systemd/user/squat_reminder.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/squat_reminder.service" }
@@ -45,19 +44,53 @@ dotfile_links:
   # corc's shared project list; its machine-local state lives in ~/.local/state
   - { src: ".config/corc", dest: "{{ ansible_facts.env.HOME }}/.config/corc" }
 
-# Desktop-only links (only applied when install_gui is true).
+# Links for every machine with a GUI, whatever desktop it runs.
 gui_dotfile_links:
-  - { src: ".config/hypr", dest: "{{ ansible_facts.env.HOME }}/.config/hypr" }
-  - { src: ".config/waybar", dest: "{{ ansible_facts.env.HOME }}/.config/waybar" }
-  - { src: ".config/wofi", dest: "{{ ansible_facts.env.HOME }}/.config/wofi" }
-  - { src: ".config/sway", dest: "{{ ansible_facts.env.HOME }}/.config/sway" }
-  - { src: ".config/ghostty", dest: "{{ ansible_facts.env.HOME }}/.config/ghostty" }
-  - { src: ".config/kitty", dest: "{{ ansible_facts.env.HOME }}/.config/kitty" }
-  # Picks the default terminal for xdg-terminal-exec (Ghostty; kitty stays installed).
-  - { src: ".config/xdg-terminals.list", dest: "{{ ansible_facts.env.HOME }}/.config/xdg-terminals.list" }
-  - { src: ".config/gtk-3.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-3.0" }
-  - { src: ".config/gtk-4.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-4.0" }
   - { src: ".config/kanata", dest: "{{ ansible_facts.env.HOME }}/.config/kanata" }
+  - { src: ".config/ghostty", dest: "{{ ansible_facts.env.HOME }}/.config/ghostty" }
+  # Picks the default terminal for xdg-terminal-exec (Ghostty).
+  - { src: ".config/xdg-terminals.list", dest: "{{ ansible_facts.env.HOME }}/.config/xdg-terminals.list" }
+
+# Links per desktop, picked by `desktop`. Each desktop owns its files outright,
+# so nothing here overlaps with the lists above.
+desktop_links:
+  # Omarchy 4: single files only, since Omarchy writes into these directories
+  # too. monitors.lua stays machine-local (Omarchy's scaling tool rewrites it),
+  # and hyprsunset.conf/xdph.conf are Omarchy's own.
+  omarchy:
+    - { src: "desktops/omarchy/hypr/hyprland.lua", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/hyprland.lua" }
+    - { src: "desktops/omarchy/hypr/bindings.lua", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/bindings.lua" }
+    - { src: "desktops/omarchy/hypr/input.lua", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/input.lua" }
+    - { src: "desktops/omarchy/hypr/looknfeel.lua", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/looknfeel.lua" }
+    - { src: "desktops/omarchy/hypr/autostart.lua", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/autostart.lua" }
+    # Pappa's floating workspace on slot 9 of every monitor (bin/pappa).
+    - { src: "desktops/omarchy/hypr/pappa.lua", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/pappa.lua" }
+    # "Pappa" (or "crille") and "Hector" in the app menu turn pappa mode on and off.
+    - { src: "desktops/omarchy/applications/pappa.desktop", dest: "{{ ansible_facts.env.HOME }}/.local/share/applications/pappa.desktop" }
+    - { src: "desktops/omarchy/applications/hector.desktop", dest: "{{ ansible_facts.env.HOME }}/.local/share/applications/hector.desktop" }
+    # Read by hypridle.service (enabled by the services role).
+    - { src: "desktops/omarchy/hypr/hypridle.conf", dest: "{{ ansible_facts.env.HOME }}/.config/hypr/hypridle.conf" }
+    # Makes Omarchy's Stay Awake toggle hold off hypridle (enabled by the
+    # services role).
+    - { src: ".config/systemd/user/stay-awake-inhibit.path", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/stay-awake-inhibit.path" }
+    - { src: ".config/systemd/user/stay-awake-inhibit.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/stay-awake-inhibit.service" }
+    # The island bar, a clone of Omarchy's. desktops/omarchy/setup.sh makes
+    # shell.json use it and hector.workspaces.
+    - { src: "desktops/omarchy/omarchy/plugins/hector.bar", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/plugins/hector.bar" }
+    # Bar widget: Omarchy's workspaces plus the named SUPER+letter ones.
+    - { src: "desktops/omarchy/omarchy/plugins/hector.workspaces", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/plugins/hector.workspaces" }
+    # Colours the tmux status bar from the Omarchy theme on every switch.
+    - { src: "desktops/omarchy/tmux-theme.sh", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/hooks/theme-set.d/tmux-theme" }
+    - { src: "desktops/omarchy/starship-theme.sh", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/hooks/theme-set.d/starship-theme" }
+    - { src: "desktops/omarchy/omarchy/themes/gruvbox/colors.toml", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/themes/gruvbox/colors.toml" }
+  # My own Hyprland setup from before Omarchy. Not run since, expect repairs.
+  hyprland:
+    - { src: "desktops/hyprland/hypr", dest: "{{ ansible_facts.env.HOME }}/.config/hypr" }
+    - { src: "desktops/hyprland/waybar", dest: "{{ ansible_facts.env.HOME }}/.config/waybar" }
+    - { src: "desktops/hyprland/wofi", dest: "{{ ansible_facts.env.HOME }}/.config/wofi" }
+    - { src: "desktops/hyprland/kitty", dest: "{{ ansible_facts.env.HOME }}/.config/kitty" }
+    - { src: "desktops/hyprland/gtk-3.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-3.0" }
+    - { src: "desktops/hyprland/gtk-4.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-4.0" }
 
 # ---------------------------------------------------------------------------
 # Personal projects, cloned as colocated jj repos (HTTPS; gh credential
@@ -86,9 +119,11 @@ projects:
   - repo: "https://github.com/HectorBjernersjo/corc.git"
     dest: "{{ ansible_facts.env.HOME }}/projects/corc"
     cargo_install: true
+  - repo: "https://github.com/HectorBjernersjo/ttop.git"
+    dest: "{{ ansible_facts.env.HOME }}/projects/ttop"
+    cargo_install: true
 
-# NOTE: bin/, theme/ and wallpapers/ are intentionally NOT linked —
-# .zshrc and the desktop configs reference them in-place via $DOTFILES_PATH ($HOME/dotfiles).
+# NOTE: bin/ is not linked, .zshrc puts it on PATH from $DOTFILES_PATH ($HOME/dotfiles).
 # .zshrc.local is gitignored (machine-local secrets); a stub is created by the
 # dotfiles role so `source ~/.zshrc.local` never fails.
 

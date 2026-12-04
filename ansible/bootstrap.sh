@@ -82,6 +82,14 @@ fi
 cd "$REPO/ansible"
 ansible-playbook -i "inventory/${PROFILE}.yml" site.yml --ask-become-pass "${EXTRA_ARGS[@]}"
 
+# --- Omarchy apps ----------------------------------------------------------
+# Omarchy's installers ask for sudo themselves, so they run here in the
+# terminal rather than inside the playbook.
+if [ ${#EXTRA_ARGS[@]} -eq 0 ] && command -v omarchy >/dev/null 2>&1; then
+  echo ">> Installing apps through Omarchy's installers..."
+  "$REPO/desktops/omarchy/install-apps.sh" || echo ">> Some Omarchy apps failed; re-run desktops/omarchy/install-apps.sh later."
+fi
+
 # --- secrets ---------------------------------------------------------------
 # The age keys come out of Bitwarden. Runs after the
 # playbook because that is what installs bw (npm) and links the zsh config that

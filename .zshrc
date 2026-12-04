@@ -49,7 +49,10 @@ unsetopt extended_history
 # Shell integrations
 eval "$(fzf --zsh)"
 eval "$(zoxide init zsh)"
+# On Omarchy, the prompt in the current theme (desktops/omarchy/starship-theme.sh).
+[ -f ~/.local/state/starship/starship.toml ] && export STARSHIP_CONFIG=~/.local/state/starship/starship.toml
 eval "$(starship init zsh)"
+export PATH="$HOME/.local/share/fnm:$PATH"   # where the toolchains role installs fnm
 eval "$(fnm env --use-on-cd)"
 # eval "$(mise activate bash)"
 eval "$(direnv hook zsh)"
@@ -96,7 +99,7 @@ export PATH="$DOTFILES_PATH/bin:$DOTFILES_PATH/bin/work:$PATH"
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH=$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH
 export MSBUILDDISABLENODEREUSE=1
-export CustomAfterMicrosoftCommonTargets="$DOTFILES_PATH/msbuild/prune-runtimes.targets"
+export CustomAfterMicrosoftCommonTargets="$DOTFILES_PATH/.config/msbuild/prune-runtimes.targets"
 
 export PASSWORD_STORE_DIR=/home/hector/drive/Ica/password-store
 export EDITOR=nvim
@@ -108,15 +111,6 @@ export AMD_SERIALIZE_KERNEL=3
 export ROC_ENABLE_PREEMPTION=0
 export HSA_ENABLE_SDMA=0
 
-# Test for macbook but probably good either way
-export XDG_SESSION_TYPE=wayland
-export GDK_BACKEND=wayland
-export QT_QPA_PLATFORM=wayland
-export CLUTTER_BACKEND=wayland
-export SDL_VIDEODRIVER=wayland
-
-# For cv2
-export QT_QPA_PLATFORM=xcb
 export LS_COLORS=$LS_COLORS:'ow=1;34:'
 
 

@@ -18,6 +18,21 @@
     creates: "{{ ansible_facts.env.HOME }}/.config/nvim.dotfiles-bak"
   when: not nvim_repo.stat.exists
 
+# Omarchy also makes ~/.agents/skills, linking its own agent skills there, so
+# my ~/.agents repo can't be cloned into it. Same treatment: move it aside, and
+# put Omarchy's skill links back once the repo is in place (see below).
+- name: Check for a foreign ~/.agents
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.agents/.jj"
+  register: agents_repo
+
+- name: Move a foreign ~/.agents aside
+  ansible.builtin.command:
+    cmd: "mv {{ ansible_facts.env.HOME }}/.agents {{ ansible_facts.env.HOME }}/.agents.omarchy-bak"
+    removes: "{{ ansible_facts.env.HOME }}/.agents"
+    creates: "{{ ansible_facts.env.HOME }}/.agents.omarchy-bak"
+  when: not agents_repo.stat.exists
+
 - name: Install jjsync
   ansible.builtin.command:
     cmd: "{{ ansible_facts.env.HOME }}/.cargo/bin/cargo install --git https://github.com/HectorBjernersjo/jjsync --locked"
@@ -36,6 +51,25 @@
   changed_when: "'cloning' in jjsync_bootstrap.stdout"
   ignore_errors: true
   when: jjsync_install is not failed
+
+# Omarchy's skill links (and the ones its later migrations add to
+# ~/.agents/skills) back in the repo, kept out of it with .git/info/exclude.
+- name: Put Omarchy's agent skills back in ~/.agents/skills
+  ansible.builtin.shell: |
+    set -eu
+    cd "$HOME/.agents" || exit 0
+    [ -d .git ] || exit 0
+    for l in "$HOME"/.agents.omarchy-bak/skills/*; do
+      [ -L "$l" ] || continue
+      n=$(basename "$l")
+      [ -e "skills/$n" ] || { ln -s "$(readlink "$l")" "skills/$n"; echo "linked $n"; }
+    done
+    for l in skills/*; do
+      [ -L "$l" ] || continue
+      grep -qx "/$l" .git/info/exclude 2>/dev/null || { echo "/$l" >> .git/info/exclude; echo "excluded $l"; }
+    done
+  register: agents_skills
+  changed_when: agents_skills.stdout != ""
 
 # The `projects` list below is now only a fallback for its entries plus the
 # cargo_install flags: everything jjsync already cloned is skipped by `creates:`.

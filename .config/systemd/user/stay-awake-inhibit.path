@@ -1,0 +1,12 @@
+# Omarchy's Stay Awake toggle only writes a marker file, read by Omarchy's own
+# idle service. That one is off here (hypridle does the job, see
+# desktops/omarchy/hypr/hypridle.conf), so this turns the marker into a real
+# idle inhibitor, which hypridle honours.
+[Unit]
+Description=Watch Omarchy's Stay Awake marker
+
+[Path]
+PathExists=%h/.local/state/omarchy/indicators/stay-awake
+
+[Install]
+WantedBy=graphical-session.target

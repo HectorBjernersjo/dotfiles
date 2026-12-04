@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Pappa mode: `pappa on`, `pappa off`, or `pappa` to toggle (SUPER + F12).
+# On: the Hackerman theme with the shortcuts on the background, the "pappa"
+# workspace (desktops/omarchy/hypr/pappa.lua) on every monitor, and the dock
+# always out. Off: gruvbox, my N and B workspaces, and the dock hidden.
+# "Pappa" (or "crille") and "Hector" in the app menu run `pappa on` and `pappa off`.
+set -euo pipefail
+
+mode=${1:-toggle}
+if [[ $mode == toggle ]]; then
+  # Slot 9 of a monitor's block of ten: workspace 9, 19, 29...
+  if (( $(hyprctl activeworkspace -j | jq -r ".id // 0") % 10 == 9 )); then mode=off; else mode=on; fi
+fi
+
+shortcuts='Crilles skrivbord
+
+Super + Space                       sök efter appar och inställningar
+Super + dra med vänster musknapp    flytta fönster
+Super + dra med höger musknapp      ändra storlek
+
+Vilse? Tryck Super + Space och skriv pappa'
+
+# Hackerman's first background with the shortcuts in a box in the middle, where
+# both the 16:9 and the 5:4 screen show it. Made once per text, in the cache.
+background() {
+  local dir="$HOME/.cache/pappa"
+  local out="$dir/background-$(md5sum <<<"$shortcuts" | cut -c1-8).png"
+  if [[ ! -f $out ]]; then
+    mkdir -p "$dir"
+    magick "$(omarchy theme dir hackerman)/backgrounds/1-synth-scape.jpg" -resize 3840x \
+      \( -background '#0B0C16' -fill '#82FB9C' -pointsize 46 -interline-spacing 14 \
+         -font "$(fc-match -f '%{file}' 'CaskaydiaMono Nerd Font:style=Regular')" label:"$shortcuts" \
+         -gravity center -extent '%[fx:w+140]x%[fx:h+110]' \
+         -alpha set -channel A -evaluate multiply 0.85 +channel \) \
+      -gravity center -geometry +0-180 -composite "$out"
+  fi
+  echo "$out"
+}
+
+theme() {
+  [[ $(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null) == "$1" ]] || omarchy theme set "$1" >/dev/null
+}
+
+case $mode in
+  on)
+    theme hackerman
+    # Omarchy remembers a background per theme, so gruvbox keeps its own.
+    bg=$(background)
+    [[ $(readlink "$HOME/.local/state/omarchy/current/background") == "$bg" ]] || omarchy theme bg set "$bg" >/dev/null
+    omarchy dock visibility always >/dev/null
+    for monitor in $(hyprctl monitors -j | jq -r '.[].name'); do
+      hyprctl dispatch "o.workspaces.focus(9, \"$monitor\")" >/dev/null
+    done
+    ;;
+  off)
+    theme gruvbox
+    omarchy dock visibility hidden >/dev/null
+    hyprctl dispatch 'hl.dsp.focus({ workspace = "name:B" })' >/dev/null
+    hyprctl dispatch 'hl.dsp.focus({ workspace = "name:N" })' >/dev/null
+    ;;
+  *)
+    echo "usage: pappa [on|off]" >&2
+    exit 1
+    ;;
+esac
