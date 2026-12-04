@@ -34,7 +34,12 @@ dotfile_links:
   - { src: ".config/tmux", dest: "{{ ansible_facts.env.HOME }}/.config/tmux" }
   - { src: ".config/fish", dest: "{{ ansible_facts.env.HOME }}/.config/fish" }
   - { src: ".config/starship", dest: "{{ ansible_facts.env.HOME }}/.config/starship" }
-  - { src: ".config/systemd", dest: "{{ ansible_facts.env.HOME }}/.config/systemd" }
+  # file-level: ~/.config/systemd/user also holds enablement symlinks (*.wants/)
+  # that Omarchy and `systemctl --user enable` write, so the dir stays real.
+  - { src: ".config/systemd/user/jjsync.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/jjsync.service" }
+  - { src: ".config/systemd/user/jjsync.timer", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/jjsync.timer" }
+  - { src: ".config/systemd/user/squat_reminder.service", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/squat_reminder.service" }
+  - { src: ".config/systemd/user/squat_reminder.timer", dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/squat_reminder.timer" }
   # config.local.json is machine-local, ignored via .config/jjsync/.gitignore
   - { src: ".config/jjsync", dest: "{{ ansible_facts.env.HOME }}/.config/jjsync" }
   # corc's shared project list; its machine-local state lives in ~/.local/state
@@ -53,7 +58,6 @@ gui_dotfile_links:
   - { src: ".config/gtk-3.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-3.0" }
   - { src: ".config/gtk-4.0", dest: "{{ ansible_facts.env.HOME }}/.config/gtk-4.0" }
   - { src: ".config/kanata", dest: "{{ ansible_facts.env.HOME }}/.config/kanata" }
-  - { src: ".config/xremap", dest: "{{ ansible_facts.env.HOME }}/.config/xremap" }
 
 # ---------------------------------------------------------------------------
 # Personal projects, cloned as colocated jj repos (HTTPS; gh credential

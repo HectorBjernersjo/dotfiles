@@ -14,7 +14,7 @@
 - name: Install GUI packages (pacman)
   become: true
   community.general.pacman:
-    name: "{{ gui_packages }}"
+    name: "{{ gui_packages | difference(package_excludes | default([])) }}"
     state: present
   when: install_gui | default(false)
 
@@ -78,7 +78,7 @@
   become: true
   become_user: aur_builder
   kewlfft.aur.aur:
-    name: "{{ aur_packages }}"
+    name: "{{ aur_packages | difference(package_excludes | default([])) }}"
     use: yay
     state: present
   when: install_gui | default(false) and aur_packages | length > 0

@@ -27,15 +27,17 @@ done
 # shellcheck disable=SC1091
 . /etc/os-release
 DISTRO_ID="${ID:-unknown}"
+# Derivatives (e.g. Omarchy: ID=omarchy, ID_LIKE=arch) report their parent in ID_LIKE.
+DISTRO_LIKE="${ID_LIKE:-}"
 
 install_prereqs() {
   echo ">> Installing git + ansible via the system package manager..."
-  case "$DISTRO_ID" in
-    arch)
+  case " $DISTRO_ID $DISTRO_LIKE " in
+    *" arch "*)
       sudo pacman -Sy --noconfirm --needed git ansible github-cli ;;
-    debian|ubuntu|linuxmint|pop)
+    *" debian "*|*" ubuntu "*|*" linuxmint "*|*" pop "*)
       sudo apt-get update && sudo apt-get install -y git ansible ;;
-    fedora|rhel|centos)
+    *" fedora "*|*" rhel "*|*" centos "*)
       sudo dnf install -y git ansible ;;
     *)
       echo "Unsupported distro '$DISTRO_ID'. Install git + ansible manually, then re-run." >&2

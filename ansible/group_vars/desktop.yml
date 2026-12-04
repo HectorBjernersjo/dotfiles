@@ -5,3 +5,22 @@ install_gui: true
 # This desktop currently runs Omarchy — its configs override the defaults.
 # Remove (or set to "") when migrating off Omarchy, then rerun the playbook.
 overlay: omarchy
+
+# Packages from the GUI/AUR lists to skip on this machine. Omarchy brings its own
+# bar/launcher/wallpaper (Quickshell), ships ttf-jetbrains-mono-nerd-basic (which
+# conflicts with the full font), and Steam goes through `omarchy install gaming
+# steam` so it gets the right lib32 Vulkan driver for the GPU.
+package_excludes:
+  - waybar
+  - wofi
+  - swww
+  - swaybg
+  - swayidle
+  - ttf-jetbrains-mono-nerd
+  - steam
+  # Gone from the AUR; Omarchy packages it as claude-desktop (`omarchy install ai claude`).
+  - claude-desktop-appimage
+  # Omarchy's installers set these up properly (theme, flags, policies):
+  #   omarchy install browser chrome / omarchy install ai chatgpt
+  - google-chrome
+  - chatgpt-desktop

@@ -1,16 +1,34 @@
 ---
+# Ansible doesn't know every derivative (e.g. Omarchy reports ID=omarchy and
+# gets os_family "Omarchy"), so fall back on ID_LIKE from /etc/os-release.
+- name: Read ID and ID_LIKE from /etc/os-release
+  ansible.builtin.shell: ". /etc/os-release && echo \"$ID ${ID_LIKE:-}\""
+  register: os_release_ids
+  changed_when: false
+
+- name: Resolve the package family
+  vars:
+    ids: "{{ os_release_ids.stdout.split() }}"
+  ansible.builtin.set_fact:
+    pkg_family: >-
+      {{ ansible_facts['os_family'] if ansible_facts['os_family'] in ['Archlinux', 'Debian', 'RedHat']
+         else 'Archlinux' if 'arch' in ids
+         else 'Debian' if ('debian' in ids or 'ubuntu' in ids)
+         else 'RedHat' if ('fedora' in ids or 'rhel' in ids)
+         else ansible_facts['os_family'] }}
+
 # Load the package-name list for this distro, then dispatch to its installer.
 - name: Load distro package names
   ansible.builtin.include_vars: "{{ item }}"
   with_first_found:
     - files:
-        - "{{ ansible_facts['os_family'] }}.yml"   # Archlinux / Debian / RedHat
+        - "{{ pkg_family }}.yml"   # Archlinux / Debian / RedHat
         - "default.yml"
       paths:
         - "vars"
 
 - name: Run distro-specific package install
-  ansible.builtin.include_tasks: "{{ ansible_facts['os_family'] | lower }}.yml"
+  ansible.builtin.include_tasks: "{{ pkg_family | lower }}.yml"
 
 # Cross-distro CLIs that aren't packaged natively (empty list = skipped, e.g. Arch).
 - name: Install global npm packages
