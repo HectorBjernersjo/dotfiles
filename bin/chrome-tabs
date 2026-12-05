@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Chrome's tabs and my favourite sites in the Omarchy menu (SUPER + Space).
+
+  chrome-tabs list          one menu row per site and tab, for the "tabs"
+                            provider that desktops/omarchy/hector-menu.patch adds
+  chrome-tabs open <row>    jump to that tab; a site that isn't open opens in
+                            its workspace (desktops/omarchy/sites.tsv)
+  chrome-tabs fetch-icons <address>...
+                            what `list` starts to save the favicons it had no
+                            copy of in ~/.cache/chrome-tabs/icons
+
+Chrome also runs this file as the native messaging host of the extension in
+desktops/omarchy/chrome-tabs, once per Chrome profile. A host writes every tab
+list its extension sends to STATE/<pid>.json, and passes what `open` writes to
+STATE/<pid>.sock on to the extension.
+"""
+
+import hashlib
+import json
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urljoin, urlparse
+
+STATE = Path(os.environ["XDG_RUNTIME_DIR"]) / "chrome-tabs"
+SITES = Path(__file__).resolve().parent.parent / "desktops/omarchy/sites.tsv"
+CACHE = Path.home() / ".cache/chrome-tabs"
+FAVICONS = CACHE / "favicons.json"
+CHROME_SUFFIX = " - Google Chrome"
+
+
+# --- native messaging host ---------------------------------------------------
+
+
+def read_message():
+    header = sys.stdin.buffer.read(4)
+    if len(header) < 4:
+        return None
+    return json.loads(sys.stdin.buffer.read(struct.unpack("=I", header)[0]))
+
+
+def write_message(message):
+    data = json.dumps(message).encode()
+    sys.stdout.buffer.write(struct.pack("=I", len(data)) + data)
+    sys.stdout.buffer.flush()
+
+
+def host():
+    STATE.mkdir(exist_ok=True)
+    tabs_file = STATE / f"{os.getpid()}.json"
+    socket_file = tabs_file.with_suffix(".sock")
+
+    def tabs_from_chrome():
+        while (message := read_message()) is not None:
+            tmp = tabs_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(message["tabs"]))
+            tmp.replace(tabs_file)
+        # Chrome closed the port: it quit, or the extension was reloaded.
+        tabs_file.unlink(missing_ok=True)
+        socket_file.unlink(missing_ok=True)
+        os._exit(0)
+
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(str(socket_file))
+    server.listen()
+    threading.Thread(target=tabs_from_chrome, daemon=True).start()
+    while True:
+        connection, _ = server.accept()
+        with connection, connection.makefile() as lines:
+            write_message(json.loads(lines.readline()))
+
+
+def tell(host_socket, message):
+    with socket.socket(socket.AF_UNIX) as client:
+        client.connect(str(host_socket))
+        client.sendall(json.dumps(message).encode() + b"\n")
+
+
+def tabs():
+    """Every open tab, last used first, each with the socket of its host under "host"."""
+    by_id = {}
+    for tabs_file in STATE.glob("*.json"):
+        if not Path("/proc", tabs_file.stem).exists():
+            # A host that was killed before it could tidy up after itself.
+            tabs_file.unlink(missing_ok=True)
+            tabs_file.with_suffix(".sock").unlink(missing_ok=True)
+            continue
+        try:
+            for tab in json.loads(tabs_file.read_text()):
+                by_id[tab["id"]] = tab | {"host": tabs_file.with_suffix(".sock")}
+        except FileNotFoundError:
+            pass  # the host quit between the glob and the read
+    # The tab I was last in first: the menu keeps this order between rows
+    # that match a search equally well.
+    return sorted(by_id.values(), key=lambda tab: tab.get("lastAccessed", 0), reverse=True)
+
+
+# --- Hyprland ----------------------------------------------------------------
+
+
+def chrome_windows():
+    clients = json.loads(subprocess.check_output(["hyprctl", "clients", "-j"]))
+    return [c for c in clients if "chrome" in c["class"].lower()]
+
+
+def dispatch(lua):
+    subprocess.run(["hyprctl", "dispatch", lua], stdout=subprocess.DEVNULL, check=True)
+
+
+def focus(window):
+    dispatch(f'hl.dsp.focus({{ window = "address:{window["address"]}" }})')
+
+
+def wait_for(find, seconds):
+    """find()'s first non-None answer, or None when the time is up."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if (found := find()) is not None:
+            return found
+        time.sleep(0.05)
+    return None
+
+
+# --- the menu ----------------------------------------------------------------
+
+
+def sites():
+    """name -> (workspace, url)"""
+    rows = (line.split("\t") for line in SITES.read_text().splitlines() if line and not line.startswith("#"))
+    return {name: (workspace, url) for name, workspace, url in rows}
+
+
+def site_tab(url, open_tabs):
+    """The tab a site is open in, if any."""
+    return next((t for t in open_tabs if t["url"].startswith(url)), None)
+
+
+def icon_file(url):
+    """Where a favicon is kept on disk. The name ends as the address does, for the shell to tell a .svg from a .png."""
+    suffix = Path(urlparse(url).path).suffix.lower()
+    name = hashlib.sha256(url.encode()).hexdigest()[:16] + (suffix if re.fullmatch(r"\.[a-z0-9]{1,5}", suffix) else "")
+    return CACHE / "icons" / name
+
+
+def icon(url, missing):
+    """A favicon for the menu: its copy on disk, since the shell forgets the ones it fetched whenever it restarts.
+
+    One not on disk yet is shown from its address this once and added to `missing`.
+    """
+    if not url.startswith("http"):
+        return url
+    file = icon_file(url)
+    if not file.exists():
+        missing.append(url)
+        return url
+    # An empty file stands for an address that has no picture.
+    return file.as_uri() if file.stat().st_size else ""
+
+
+def fetch_icons(urls):
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    for url in urls:
+        file = icon_file(url)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=10) as response:
+                picture = response.read(1_000_000)
+        except HTTPError:
+            picture = b""
+        except OSError:
+            continue  # offline, say: try again the next time the menu opens
+        tmp = file.with_name(file.name + ".tmp")
+        tmp.write_bytes(picture)
+        tmp.replace(file)
+
+
+def menu_rows(missing):
+    # label, value, current (unused), address, favicon, more text to find it by
+    open_tabs = tabs()
+    # A site's favicon is whatever its tab last showed, since few sites keep
+    # theirs at /favicon.ico. Until it has been open once, that is the guess.
+    try:
+        favicons = json.loads(FAVICONS.read_text())
+    except FileNotFoundError:
+        favicons = {}
+    seen = dict(favicons)
+    in_site_rows = set()
+    for name, (_, url) in sites().items():
+        tab = site_tab(url, open_tabs)
+        if tab:
+            # The site's row stands for its tab, so the tab gets no row.
+            in_site_rows.add(tab["id"])
+            if tab.get("favIconUrl"):
+                favicons[url] = tab["favIconUrl"]
+        favicon = icon(favicons.get(url) or urljoin(url, "/favicon.ico"), missing)
+        yield name, f"site:{name}", "", url, favicon, tab["title"] if tab else ""
+    if favicons != seen:
+        FAVICONS.parent.mkdir(parents=True, exist_ok=True)
+        FAVICONS.write_text(json.dumps(favicons))
+    for tab in open_tabs:
+        if tab["id"] not in in_site_rows and tab["title"].strip():
+            # Without the query: it is long, says little, and its random
+            # letters match any search.
+            address = tab["url"].partition("?")[0].partition("#")[0]
+            yield tab["title"], f"tab:{tab['id']}", "", address, icon(tab.get("favIconUrl") or "", missing), ""
+
+
+def focus_tab(tab):
+    tell(tab["host"], {"focus": tab["id"]})
+    # Chrome can't raise its own window here, and Hyprland's windows and
+    # Chrome's only share a title: Chrome names a window after its active tab
+    # (a web app's window is the bare title). So wait for the tab's title to
+    # show up on a window. Two windows showing the same title can't be told
+    # apart; the first one wins.
+    titles = {tab["title"], tab["title"] + CHROME_SUFFIX}
+    window = wait_for(lambda: next((w for w in chrome_windows() if w["title"] in titles), None), 2)
+    if window:
+        focus(window)
+
+
+def open_site(name):
+    workspace, url = sites()[name]
+    open_tabs = tabs()
+    if tab := site_tab(url, open_tabs):
+        return focus_tab(tab)
+
+    before = chrome_windows()
+    for window in before:
+        title = window["title"].removesuffix(CHROME_SUFFIX)
+        shown = next((t for t in open_tabs if t.get("active") and t["title"] == title), None)
+        if window["workspace"]["name"] == workspace and window["title"].endswith(CHROME_SUFFIX) and shown:
+            tell(shown["host"], {"open": url, "window": title})
+            return focus(window)
+
+    if open_tabs:
+        # The profile with the most tabs is the one I browse in.
+        hosts = [t["host"] for t in open_tabs]
+        tell(max(hosts, key=hosts.count), {"open": url})
+    else:
+        subprocess.Popen(["omarchy-launch-browser", "--new-window", url], start_new_session=True)
+    # A new Chrome window lands where Chrome was first started (see
+    # hypr/bindings.lua), so it is moved once it shows up.
+    known = {w["address"] for w in before}
+    window = wait_for(lambda: next((w for w in chrome_windows() if w["address"] not in known), None), 10)
+    if window:
+        dispatch(
+            f'hl.dsp.window.move({{ workspace = "name:{workspace}", follow = false,'
+            f' window = "address:{window["address"]}" }})'
+        )
+        focus(window)
+
+
+def open_row(row):
+    kind, _, key = row.partition(":")
+    if kind == "site":
+        open_site(key)
+    elif tab := next((t for t in tabs() if str(t["id"]) == key), None):
+        focus_tab(tab)
+
+
+match sys.argv[1:]:
+    case ["list"]:
+        missing = []
+        for row in menu_rows(missing):
+            print("\t".join(" ".join(field.split()) for field in row))
+        if missing:
+            # Not waited for: the menu is.
+            subprocess.Popen(
+                [sys.argv[0], "fetch-icons", *missing],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+    case ["fetch-icons", *urls]:
+        fetch_icons(urls)
+    case ["open", row]:
+        open_row(row)
+    case [origin] if origin.startswith("chrome-extension://"):
+        host()
+    case _:
+        sys.exit(__doc__)

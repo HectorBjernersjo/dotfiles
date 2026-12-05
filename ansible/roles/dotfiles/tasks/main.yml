@@ -61,6 +61,18 @@
   changed_when: "'changed' in omarchy_setup.stdout"
   when: desktop == "omarchy"
 
+# setup.sh packed the chrome-tabs extension and wrote this policy, which makes
+# Chrome install it (desktops/omarchy/install-chrome-tabs.sh). Chrome only
+# reads policies from /etc.
+- name: Have Chrome install the chrome-tabs extension
+  ansible.builtin.copy:
+    src: "{{ ansible_facts.env.HOME }}/.local/share/chrome-tabs/policy.json"
+    dest: /etc/opt/chrome/policies/managed/hector-chrome-tabs.json
+    remote_src: true
+    mode: "0644"
+  become: true
+  when: desktop == "omarchy"
+
 # tmux.conf is linked now, so TPM can install its plugins. A tmux server that
 # already runs (with whatever config it started with) gets the linked config
 # sourced first; a throwaway session keeps a server up for the install.

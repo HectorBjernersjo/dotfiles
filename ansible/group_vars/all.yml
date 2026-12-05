@@ -79,6 +79,10 @@ desktop_links:
     - { src: "desktops/omarchy/omarchy/plugins/hector.bar", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/plugins/hector.bar" }
     # Bar widget: Omarchy's workspaces plus the named SUPER+letter ones.
     - { src: "desktops/omarchy/omarchy/plugins/hector.workspaces", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/plugins/hector.workspaces" }
+    # The "Tabs" row in SUPER + Space, and the hook that rebuilds hector.menu
+    # (which gives the row its tabs) after every Omarchy update.
+    - { src: "desktops/omarchy/omarchy/extensions/omarchy-menu.jsonc", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/extensions/omarchy-menu.jsonc" }
+    - { src: "desktops/omarchy/rebuild-menu.sh", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/hooks/post-update.d/rebuild-menu" }
     # Colours the tmux status bar from the Omarchy theme on every switch.
     - { src: "desktops/omarchy/tmux-theme.sh", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/hooks/theme-set.d/tmux-theme" }
     - { src: "desktops/omarchy/starship-theme.sh", dest: "{{ ansible_facts.env.HOME }}/.config/omarchy/hooks/theme-set.d/starship-theme" }

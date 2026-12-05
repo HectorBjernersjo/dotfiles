@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # My settings in the Omarchy files that can't be symlinked, because Omarchy
-# rewrites them: ~/.config/omarchy/shell.json. Safe to re-run. Run by the
+# rewrites them: ~/.config/omarchy/shell.json. Also the two things that are
+# built and not linked: the hector.menu plugin and the chrome-tabs extension
+# (install-chrome-tabs.sh). Safe to re-run. Run by the
 # ansible dotfiles role after it has linked the hector.* plugins; prints
 # "changed" when it changed something.
 set -euo pipefail
@@ -40,6 +42,19 @@ if [[ $(omarchy dock pinned | xargs) != "$pinned" ]]; then
 fi
 
 changed=""
+
+# hector.menu: Omarchy's menu plus my tabs provider. Built here the first
+# time; the post-update hook rebuilds it after every Omarchy update.
+if [[ ! -d $HOME/.config/omarchy/plugins/hector.menu ]]; then
+  "$(dirname "$0")/rebuild-menu.sh" >/dev/null
+  changed=1
+fi
+
+# The chrome-tabs extension, packed for Chrome's policy to install, and its
+# native messaging host manifest.
+if [[ $("$(dirname "$0")/install-chrome-tabs.sh") == changed ]]; then
+  changed=1
+fi
 
 # Fully opaque windows, as before Omarchy (it makes terminals slightly
 # see-through, which mutes their colours against the wallpaper).

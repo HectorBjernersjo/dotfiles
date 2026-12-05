@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# The open windows in the Omarchy menu (SUPER + Space), for the "windows"
+# provider that desktops/omarchy/hector-menu.patch adds.
+#
+#   hypr-windows list             one menu row per window, last used first
+#   hypr-windows focus <address>  jump to that window
+#   hypr-windows focus-class <class>...
+#                                 jump to the last used window of those classes,
+#                                 which is what an app's own row in the menu
+#                                 does when the app is open
+#
+# Chrome's windows are left out: bin/chrome-tabs lists their tabs. So is the
+# window that has the focus, since that is where I already am.
+set -euo pipefail
+
+case ${1:-} in
+  list)
+    # label, value, current (unused), detail, class (the menu finds the icon),
+    # more search text (unused), how many windows the class has (the menu
+    # drops the row of an app's only window: the app's own row goes there)
+    hyprctl clients -j | jq -r '
+      (group_by(.class) | map({key: .[0].class, value: length}) | from_entries) as $count
+      | sort_by(.focusHistoryID)[]
+      | select(.focusHistoryID != 0 and .title != "" and (.class | test("chrome"; "i") | not))
+      | [(.title | gsub("\\s+"; " ")), .address, "", "\(.workspace.name) · \(.class)", .class, "", $count[.class]]
+      | @tsv'
+    ;;
+  focus)
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$2\" })" >/dev/null
+    ;;
+  focus-class)
+    shift
+    # From the app's window I am already in, this goes to its next one.
+    address=$(hyprctl clients -j | jq -r --args '
+      [.[] | select(.class as $class | $ARGS.positional | index($class))]
+      | sort_by(.focusHistoryID)
+      | (map(select(.focusHistoryID != 0)) + .)[0].address // empty' "$@")
+    [[ -z $address ]] || exec "$0" focus "$address"
+    ;;
+  *)
+    sed -n '2,11p' "$0" >&2
+    exit 1
+    ;;
+esac

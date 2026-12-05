@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Tabs in the Omarchy menu",
+  "version": "1.0",
+  "description": "Hands the open tabs to bin/chrome-tabs, which lists them in SUPER + Space and jumps to the one picked.",
+  "permissions": ["tabs", "nativeMessaging"],
+  "background": {"service_worker": "background.js"}
+}

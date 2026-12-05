@@ -40,6 +40,34 @@ Omarchy 4 (Lua Hyprland config, Quickshell bar). `desktop_links.omarchy` in
 - `applications/{pappa,hector}.desktop` → `~/.local/share/applications/`:
   "Pappa" in the app menu (SUPER + Space), also found as "crille", runs
   `pappa on`, and "Hector" runs `pappa off`.
+- Chrome tabs and favourite sites in SUPER + Space. Typing in the menu also
+  finds every open tab and the sites in `sites.tsv`, by title or address,
+  matched as fzf does ("githubomarchy" finds github.com/omacom/omarchy).
+  Picking a tab jumps to its window. Picking a site jumps to a tab that
+  already shows it, or opens it in the site's workspace. The parts:
+  - `chrome-tabs/`: a Chrome extension that reports the open tabs.
+    `install-chrome-tabs.sh` (run by `setup.sh`) packs it with a key made on
+    this machine and writes a Chrome policy that installs it; the ansible
+    dotfiles role copies the policy to `/etc/opt/chrome/policies/managed/`.
+    After a change to the extension, re-run `setup.sh`. Chrome takes the new
+    version within a few hours, or at once from `chrome://extensions`, Update.
+  - `bin/chrome-tabs`: the extension's native messaging host, and the script
+    the menu runs to list rows and open one. Chrome starts one host per
+    profile; each keeps its tabs in `$XDG_RUNTIME_DIR/chrome-tabs/`.
+  - `hector-menu.patch` + `rebuild-menu.sh`: the menu takes its rows from
+    providers hardcoded in Omarchy's menu, so `rebuild-menu.sh` copies
+    Omarchy's menu to `~/.config/omarchy/plugins/hector.menu` with a "tabs"
+    provider patched in, and restarts the shell if that changed anything. It
+    is also linked as a post-update hook, so the copy follows Omarchy. If the
+    patch stops applying, a notification says so and the old copy stays.
+  - `omarchy/extensions/omarchy-menu.jsonc` →
+    `~/.config/omarchy/extensions/`: the "Tabs" row that uses the provider.
+- The other open windows in SUPER + Space, last used first, from
+  `bin/hypr-windows` through a "windows" provider in the same patch. Chrome's
+  windows are left to the tabs.
+  An app's row jumps to its window when the app is open, like the dock, and
+  starts it once more with Shift held. So only an app with several windows
+  gets a row per window.
 - `tmux-theme.sh` → `~/.config/omarchy/hooks/theme-set.d/tmux-theme`: the tmux
   status bar in egel/tmux-gruvbox's layout, coloured from the current theme
   (`.config/tmux/theme.conf` is the gruvbox fallback and sources the result).

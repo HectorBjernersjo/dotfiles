@@ -1,0 +1,285 @@
+--- a/MenuModel.js
++++ b/MenuModel.js
+@@ -384,6 +384,48 @@
+   return false
+ }
+ 
++// hector.menu: how many pieces the term has to be cut into for each piece to
++// stand in the text, in order. 1 is a plain substring, 0 no match. Tries the
++// longest piece first, so "githubomarchy" is 2 in "github com/omacom/omarchy".
++// This is how tabs and sites match, loosely like fzf. The other rows don't:
++// there a short term would list half the menu. A piece is two letters or
++// more (or the whole term): single letters are found in any long address.
++// `dead` remembers the (rest of term, position) pairs that led nowhere.
++function fuzzyPieces(term, text, from, dead) {
++  var key = term.length + ":" + from
++  if (dead[key]) return 0
++  var shortest = from === 0 ? Math.min(2, term.length) : 2
++  for (var length = term.length; length >= shortest; length--) {
++    var at = text.indexOf(term.slice(0, length), from)
++    if (at < 0) continue
++    if (length === term.length) return 1
++    var rest = fuzzyPieces(term.slice(length), text, at + length, dead)
++    if (rest > 0) return rest + 1
++  }
++  dead[key] = true
++  return 0
++}
++
++// hector.menu: 0 for the tightest match, up to 9.5. A cut costs 1, and a
++// term that is only in the address and not in the title costs 0.5 once.
++function fuzzyRank(entry, query) {
++  var label = entry.label.toLowerCase()
++  var nameText = nameSearchText(entry)
++  var terms = String(query || "").toLowerCase().trim().split(/\s+/)
++  var cuts = 0
++  var inLabel = true
++  for (var i = 0; i < terms.length; i++) {
++    if (!terms[i]) continue
++    var pieces = fuzzyPieces(terms[i], label, 0, ({}))
++    if (!pieces) {
++      inLabel = false
++      pieces = fuzzyPieces(terms[i], nameText, 0, ({}))
++    }
++    cuts += Math.max(pieces, 1) - 1
++  }
++  return Math.min(9, cuts) + (inLabel ? 0 : 0.5)
++}
++
+ function descriptionTextMatches(query, text) {
+   var terms = String(query || "").toLowerCase().trim().split(/\s+/)
+   for (var i = 0; i < terms.length; i++) {
+@@ -404,6 +446,10 @@
+     if (!terms[i]) continue
+     if (nameText.indexOf(terms[i]) >= 0) continue
+     if (termInSearchWords(terms[i], descriptionText)) continue
++    // hector.menu: more than three pieces is letters scattered over the
++    // text, not something that was typed on purpose.
++    var pieces = entry.detail ? fuzzyPieces(terms[i], nameText, 0, ({})) : 0
++    if (pieces > 0 && pieces <= 3) continue
+     return false
+   }
+ 
+@@ -430,6 +476,12 @@
+   else if (nameText.indexOf(needle) >= 0) score = 40
+   else if (descriptionTextMatches(needle, descriptionText)) score = 60
+ 
++  // hector.menu: a search of several words, or one matched fzf-style, is not
++  // a substring of anything and lands here. Tabs and sites then rank by how
++  // tight the match is. A site of mine goes a little ahead of a tab.
++  if (score === 80 && entry.detail) score += fuzzyRank(entry, needle)
++  if (entry.bookmark) score -= 3
++
+   // App rows sort after all menu items, so they lose the tiebreak below to an
+   // equal match. Outrank those, but stay inside the tier so better ones win.
+   if (entry.kind === "app") score -= 5
+--- a/Menu.qml
++++ b/Menu.qml
+@@ -34,6 +34,13 @@
+     } else if (payload.mode === "select" || payload.mode === "input") {
+       root.openDmenu(payload)
+     } else {
++      // hector.menu: search keeps a provider's rows until its submenu is
++      // entered, which would leave the tabs as they were at the first search.
++      for (var id in root.providersLoaded) {
++        var entry = root.item(id)
++        var spec = entry && entry.provider ? root.providers[entry.provider] : null
++        if (spec && spec.refreshOnOpen) root.providersLoaded[id] = false
++      }
+       root.openRoute(payload.initialMenu || payload.menu || "root")
+     }
+   }
+@@ -149,7 +156,13 @@
+   property int layoutSerial: 0
+   // Menus whose rows carry long labels get the wide card.
+   readonly property var wideMenus: ({ "trigger.capture.screenrecord": true, "appearance.font": true, "update.kernel": true })
+-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
++  // hector.menu: a tab's title and address need the width, also in a search
++  // from a narrow menu.
++  property bool wideRows: false
++  // hector.menu: Shift + Enter on an app starts it once more (activateIndex).
++  // Not Alt, which kanata makes a navigation layer of.
++  property bool shiftHeld: false
++  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true || root.wideRows ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
+   property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, filterText) : rowListHeight(layoutSerial, filterText, searchDivider)
+   property int cardHeight: root.dmenuActive
+     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
+@@ -197,7 +210,7 @@
+   }
+ 
+   function showsDetail(itemId, detail) {
+-    return !!detail && (root.filterText || root.dmenuActive || root.isSnapshotRow(itemId))
++    return !!detail && (root.filterText || root.dmenuActive || root.isSnapshotRow(itemId) || !!(root.item(itemId) || {}).detail)
+   }
+ 
+   function rowHeightForDetail(itemId, detail) {
+@@ -396,9 +409,53 @@
+       icon: "\uf1ab",
+       volatile: true,
+       actionFor: function(value) { return "omarchy-language " + Util.shellQuote(value) }
++    },
++    // hector.menu: Chrome's open tabs and my favourite sites, from
++    // ~/dotfiles/bin/chrome-tabs. richRows carry more fields than the
++    // others: a detail (here the address) shown under the label, a picture's
++    // address, and more text to find the row by.
++    // refreshOnOpen, since tabs come and go between two openings of the menu,
++    // not only between two visits to Tabs.
++    "tabs": {
++      script: "\"$HOME\"/dotfiles/bin/chrome-tabs list",
++      icon: "\udb81\udd9f",
++      volatile: true,
++      refreshOnOpen: true,
++      richRows: true,
++      actionFor: function(value) { return "\"$HOME\"/dotfiles/bin/chrome-tabs open " + Util.shellQuote(value) }
++    },
++    // hector.menu: the other open windows, from ~/dotfiles/bin/hypr-windows.
++    // The picture field is the window's class, which iconFor turns into its
++    // app's icon.
++    "windows": {
++      script: "\"$HOME\"/dotfiles/bin/hypr-windows list",
++      icon: "\udb81\uddaf",
++      volatile: true,
++      refreshOnOpen: true,
++      richRows: true,
++      iconFor: function(appId) {
++        var entry = DesktopEntries.heuristicLookup(appId)
++        return root.appLibrary ? root.appLibrary.iconSource([entry ? entry.icon : "", appId]) : ""
++      },
++      // An app's only window has no row: the app's own row jumps to it
++      // (activateIndex). A window that belongs to no app keeps its row.
++      keep: function(parts) { return Number(parts[6]) > 1 || !DesktopEntries.heuristicLookup(parts[4] || "") },
++      actionFor: function(value) { return "\"$HOME\"/dotfiles/bin/hypr-windows focus " + Util.shellQuote(value) }
+     }
+   })
+ 
++  // hector.menu: the classes of the open windows that belong to an app.
++  function openClassesOf(appId) {
++    var classes = []
++    var toplevels = ToplevelManager.toplevels.values
++    for (var i = 0; i < toplevels.length; i++) {
++      var windowClass = String(toplevels[i].appId || "")
++      var entry = windowClass ? DesktopEntries.heuristicLookup(windowClass) : null
++      if (entry && entry.id === appId && classes.indexOf(windowClass) < 0) classes.push(windowClass)
++    }
++    return classes
++  }
++
+   function slugify(value) {
+     return MenuModel.slugify(value)
+   }
+@@ -484,6 +541,7 @@
+       var value = parts[1] || parts[0] || ""
+       var current = parts[2] || ""
+       if (!label) continue
++      if (spec.keep && !spec.keep(parts)) continue // hector.menu
+       // Distinct values can slugify alike — Fira Code and Fira-Code both give
+       // fira-code — and a repeated id is dropped, which would silently lose a
+       // row from the list. Nudge it until it is the row's own.
+@@ -501,10 +559,14 @@
+         target: "",
+         description: titleParts[1],
+         snapshotTitle: providerKey === "snapshots" ? rawLabel : "",
++        // hector.menu: detail also makes the row match fzf-style (MenuModel.js).
++        detail: spec.richRows ? (parts[3] || "").replace(/^https?:\/\//, "") : "",
++        appIcon: spec.richRows ? (spec.iconFor ? spec.iconFor(parts[4] || "") : (parts[4] || "")) : "",
++        bookmark: !!spec.richRows && value.indexOf("site:") === 0,
+         action: spec.actionFor(value),
+         provider: "",
+         aliases: [],
+-        searchTerms: (parts[3] ? [parts[3]] : []).concat(label !== rawLabel ? [rawLabel] : []),
++        searchTerms: (parts[3] ? [parts[3]] : []).concat(label !== rawLabel ? [rawLabel] : []).concat(spec.richRows && parts[5] ? [parts[5]] : []), // hector.menu: parts[5]
+         when: "",
+         checked: "",
+         disabled: "",
+@@ -778,7 +840,7 @@
+         if (!root.isDescendantOf(entry.id, active)) continue
+         if (!root.matchesQuery(entry, query)) continue
+ 
+-        var detail = root.isSnapshotRow(entry.id) && entry.description ? entry.description : root.parentPathFor(entry.id)
++        var detail = entry.detail || (root.isSnapshotRow(entry.id) && entry.description ? entry.description : root.parentPathFor(entry.id)) // hector.menu: entry.detail
+         var row = root.displayRow(entry, detail, root.searchScore(entry, query))
+         if (entry.parent === active) currentRows.push(row)
+         else drilldownRows.push(row)
+@@ -804,7 +866,7 @@
+         if (!child || child.parent !== active) continue
+         if (altVariants[child.id]) continue
+         if (!root.isVisible(child)) continue
+-        rows.push(root.displayRow(child, child.description, child.order))
++        rows.push(root.displayRow(child, child.detail || child.description, child.order)) // hector.menu: child.detail
+       }
+ 
+       // DesktopEntries can reorder its values when an application starts.
+@@ -824,6 +886,7 @@
+       }
+     }
+ 
++    root.wideRows = rows.some(function(row) { return !!(root.item(row.itemId) || {}).detail }) // hector.menu
+     root.displayRows = rows
+     if (rows.length > 0) displayModel.append(rows)
+     layoutSerial += 1
+@@ -961,7 +1024,11 @@
+       applySerial = requestSerial
+       opened = false
+       filterText = ""
+-      if (root.appLibrary) root.appLibrary.launch(appId, label)
++      // hector.menu: an app that is open is jumped to, like in the dock.
++      // With Shift held it starts once more.
++      var classes = root.shiftHeld ? [] : root.openClassesOf(appId)
++      if (classes.length > 0) Util.execArgv([Quickshell.env("HOME") + "/dotfiles/bin/hypr-windows", "focus-class"].concat(classes))
++      else if (root.appLibrary) root.appLibrary.launch(appId, label)
+     } else {
+       var variant = root.altHeld ? root.altVariantFor(row.itemId) : null
+       if (variant) root.applySelected(variant.id, variant.action)
+@@ -1534,6 +1601,7 @@
+ 
+         Keys.onPressed: function(event) {
+           root.altHeld = event.key === Qt.Key_Alt || (event.modifiers & Qt.AltModifier) !== 0
++          root.shiftHeld = (event.modifiers & Qt.ShiftModifier) !== 0 // hector.menu
+ 
+           if (root.deleteConfirmOpen) {
+             // Swallow the rest too, or it would type into the search line behind the dialog.
+@@ -1714,6 +1782,9 @@
+               readonly property bool hasCursor: root.cursorActive && row.index === root.selectedIndex
+               readonly property bool isApp: row.kind === "app"
+               readonly property bool hasIcon: row.icon.length > 0 || row.isApp
++              // hector.menu: a tab row's appIcon is its favicon's address. The
++              // glyph stays until the picture has loaded, and if it never does.
++              readonly property bool showsImage: row.isApp || (row.appIcon.length > 0 && appIconImage.status === Image.Ready)
+ 
+               width: ListView.view.width
+               height: root.rowHeightForDetail(row.itemId, row.detail)
+@@ -1740,7 +1811,7 @@
+               Text {
+                 id: iconText
+                 textFormat: Text.PlainText
+-                visible: row.hasIcon && !row.isApp
++                visible: row.hasIcon && !row.showsImage
+                 readonly property string glyphFont: row.altVariant ? row.altVariant.iconFont : row.iconFont
+                 text: row.altVariant ? row.altVariant.icon : row.icon
+                 color: row.hasCursor ? root.selectedText : root.foreground
+@@ -1768,7 +1839,7 @@
+ 
+               Image {
+                 id: appIconImage
+-                visible: row.isApp
++                visible: row.showsImage
+                 width: Style.font.iconLarge
+                 height: Style.font.iconLarge
+                 fillMode: Image.PreserveAspectFit
+@@ -1776,7 +1847,7 @@
+                 // PNG icons upscaled and blurry on HiDPI displays.
+                 sourceSize.width: width * Screen.devicePixelRatio
+                 sourceSize.height: height * Screen.devicePixelRatio
+-                source: row.isApp && root.appLibrary ? root.appLibrary.iconSource(row.appIcon) : ""
++                source: row.isApp ? (root.appLibrary ? root.appLibrary.iconSource(row.appIcon) : "") : row.appIcon
+                 asynchronous: true
+                 anchors.left: parent.left
+                 anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8) + (Style.space(36) - width) / 2
+@@ -1866,6 +1937,7 @@
+                 onClicked: function(mouse) {
+                   if (row.disabled) return
+                   root.altHeld = (mouse.modifiers & Qt.AltModifier) !== 0
++                  root.shiftHeld = (mouse.modifiers & Qt.ShiftModifier) !== 0 // hector.menu
+                   root.cursorActive = true
+                   root.selectedIndex = row.index
+                   root.activateIndex(row.index, mouseArea.mapToItem(null, mouse.x, mouse.y))
