@@ -1,8 +1,11 @@
 {
-  "theme": "auto",
   "model": "opus",
   "statusLine": {
     "type": "command",
     "command": "~/.claude/statusline.sh"
+  },
+  "theme": "auto",
+  "enabledPlugins": {
+    "linear@claude-plugins-official": true
   }
 }
